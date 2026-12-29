@@ -7,7 +7,8 @@
 #
 # 相对基础编排的加固：
 #   - 移除 authcenter 的 18080 直连调试端口，只留 web(18088) 统一入口反代 /api/ 与 /public-key；
-#     （!reset 需 Docker Compose v2.24+，当前服务器 v5.8.0 已支持）
+#     （ports 的 !reset 标签属于 Compose 规范扩展，需 docker compose v2.24.0 及以上，
+#       对应 docker engine 24+；部署前用 `docker compose version` 核对，低于该版本会解析失败）
 #   - 禁止容器提权 no-new-privileges，并限制 JSON 日志单文件大小与保留份数；
 #   - 数据卷、健康检查、初始管理员环境变量均沿用 docker-compose.yml。
 # =============================================================================

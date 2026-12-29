@@ -41,7 +41,10 @@ fi
 echo "[1/4] 记录当前版本：${PREV_TAG:-未记录}"
 
 if [ "$MODE" = "auto" ]; then
-  if grep -q 'ghcr.io/' docker-compose.yml; then
+  # 传了具体版本号（./deploy.sh v1.0.0）就必须走 registry 分支拉取该 tag；
+  # 不能只看 docker-compose.yml 里是否写了 ghcr.io —— 该文件用本地镜像名，
+  # 原先的 grep 判定会让版本号被静默忽略，行为退化成「总是本地构建」。
+  if [ -n "$TAG" ] || grep -q 'ghcr\.io/' docker-compose.yml; then
     MODE=registry
   else
     MODE=build

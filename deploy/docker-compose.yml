@@ -56,10 +56,10 @@ services:
     environment:
       TZ: Asia/Shanghai
     ports:
-      # 宿主机 18088 -> 容器 80；对外入口：http://<host>:18088/website/index.html
+      # 唯一对外入口：宿主机 18088 -> 容器 80。
+      # 根路径即官网首页（/），/website/ /console/ /admin/ 为三个站点，
+      # /api/ /v1/ /public-key /health 由 nginx 反代给 authcenter。
       - "18088:80"
-      # 宿主机 18089 -> 容器 18089；原 newAPI / AetherGate 客户测试端反代入口
-      - "18089:18089"
     depends_on:
       authcenter:
         # nginx 启动时会解析 upstream 主机名 authcenter，必须等授权中心健康后再启动，

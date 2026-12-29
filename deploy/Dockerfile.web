@@ -7,7 +7,10 @@
 # 三个站点均为纯静态资源（HTML/CSS/JS/图片，hash 路由 SPA），无需 Node 构建。
 # =============================================================================
 
-FROM nginx:1.27-alpine
+# 基础镜像可通过构建参数覆盖（ARG 必须声明在 FROM 之前才有效）：
+#   docker build --build-arg NGINX_IMAGE=mirror.example.com/library/nginx:1.27-alpine ...
+ARG NGINX_IMAGE=nginx:1.27-alpine
+FROM ${NGINX_IMAGE}
 
 # 站点静态资源（COPY 的源路径相对于构建上下文 = prismhub 根目录）
 COPY website /usr/share/nginx/html/website

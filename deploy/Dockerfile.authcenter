@@ -10,8 +10,18 @@
 #       并保持二者在 /src 下的相对位置不变。
 # =============================================================================
 
+# ---------- 基础镜像（可在构建时覆盖）----------
+# 两个基座都用 ARG 暴露，便于在内网/受限网络下改用镜像源或本地已有版本：
+#   docker build --build-arg GO_IMAGE=mirror.example.com/library/golang:1.26-alpine \
+#                --build-arg RUNTIME_IMAGE=mirror.example.com/library/alpine:3.19 ...
+# 注意：ARG 必须声明在首个 FROM 之前才能被任意 FROM 引用；
+#       写在两个 stage 之间的 ARG 只属于上一个 stage，下一个 FROM 取到的是空值。
+# go 指令为 1.26.0，GO_IMAGE 的 Go 版本必须 >= 1.26，否则 GOTOOLCHAIN=local 会直接报错。
+ARG GO_IMAGE=golang:1.26-alpine
+ARG RUNTIME_IMAGE=alpine:3.19
+
 # ---------- 第一阶段：编译 ----------
-FROM golang:1.26-alpine AS build
+FROM ${GO_IMAGE} AS build
 
 # 依赖：Go 标准库 + 本地 replace（license/go）+ 已 vendor 的 golang.org/x/crypto/argon2
 #   GOPROXY=off         关闭模块代理，离线构建（依赖全部来自 vendor/）
@@ -40,11 +50,19 @@ WORKDIR /src/authorization-center
 RUN go build -trimpath -ldflags="-s -w" -o /out/authcenter .
 
 # ---------- 第二阶段：运行 ----------
-FROM alpine:3.19
+# RUNTIME_IMAGE 已在文件顶部声明，这里直接引用（不可在 FROM 之间重复声明）。
+FROM ${RUNTIME_IMAGE}
 
 # ca-certificates + tzdata：时区与后续调用外部 HTTPS 接口时需要
 # 内置 busybox wget 用于 HEALTHCHECK，无需额外安装
-RUN apk add --no-cache ca-certificates tzdata \
+# APK_MIRROR：国内/内网服务器访问 dl-cdn.alpinelinux.org 常失败，
+# 可用 --build-arg APK_MIRROR=https://mirrors.aliyun.com/alpine 换成可达的源；
+# 留空则沿用镜像自带源，不改变默认行为。
+ARG APK_MIRROR=
+RUN if [ -n "$APK_MIRROR" ]; then \
+        sed -i "s|https://dl-cdn.alpinelinux.org/alpine|${APK_MIRROR}|g" /etc/apk/repositories; \
+    fi \
+    && apk add --no-cache ca-certificates tzdata \
     && addgroup -S prismhub \
     && adduser -S -G prismhub -h /app -s /sbin/nologin prismhub
 
