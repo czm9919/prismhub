@@ -39,8 +39,12 @@ deploy/.deployed-version
 deploy/backups/
 
 # 本地验收/冒烟的运行目录（含私钥与数据文件，绝不入库）
+# 注意：验收脚本本身要入库（它是「可上线」的判定依据），只排除运行目录与产物。
 _smoke/
-_accept/
+_accept/runtime/
+_accept/*.json
+_accept/*.key
 probe-site/
 accept-site/
 shots-site/
+!scripts/smoke*.py
