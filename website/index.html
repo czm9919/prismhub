@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PrismHub - 自研 AI 模型网关</title>
+<meta name="description" content="PrismHub 是自研 AI 模型网关。一个请求，多条路径。核心开源免费，插件收费，云端可选。">
+<link rel="icon" href="favicon.ico" type="image/x-icon">
+<link rel="stylesheet" href="assets/css/style.css?v=20261227">
+</head>
+<body>
+
+<header class="nav">
+  <div class="nav-inner">
+    <a class="logo" href="index.html">
+      <img class="logo-mark" src="assets/img/prismhub-mark.png?v=20261227" alt="PrismHub">
+      PrismHub
+    </a>
+    <nav class="nav-links"><a href="product.html">产品</a><a href="market.html">插件市场</a><a href="pricing.html">定价</a><a href="docs.html">文档</a><a href="status.html">状态</a><a href="changelog.html">更新日志</a><a href="download.html">下载</a></nav>
+    <div class="nav-actions">
+      <a href="docs.html" class="btn btn-ghost btn-sm">快速开始</a>
+      <a href="#sandbox" class="btn btn-primary btn-sm">在线体验</a>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="hero">
+  <div class="container hero-grid">
+    <div>
+      <span class="badge"><span class="dot"></span> v1.0.0 · 核心开源免费</span>
+      <h1>一个请求，<br><span class="grad">多条路径。</span></h1>
+      <p class="lead">PrismHub 是为自研而生的 AI 模型网关。路由、计费、鉴权、插件体系全部自主掌控；核心开源免费，商业插件按需启用，云端能力完全可选。</p>
+      <div class="hero-cta">
+        <a href="download.html" class="btn btn-primary">立即部署 <span>→</span></a>
+        <a href="product.html" class="btn btn-ghost">了解架构</a>
+      </div>
+      <p class="hero-note">OpenAI 兼容 · 本地部署 · AGPL-3.0 · 断网可用</p>
+    </div>
+    <div class="prism-viz">
+      <svg viewBox="0 0 520 340" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="请求经过棱镜分发到多个模型">
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="#9aa6b8" stroke-width="1.4"/>
+          </marker>
+        </defs>
+        <text x="18" y="26" fill="#9aa6b8" font-size="12" font-family="monospace">REQUEST FLOW / 实时</text>
+        <rect x="16" y="140" width="96" height="52" rx="10" fill="#1d2431" stroke="#2a3342"/>
+        <text x="64" y="163" fill="#e8edf5" font-size="14" text-anchor="middle">客户端请求</text>
+        <text x="64" y="181" fill="#9aa6b8" font-size="11" text-anchor="middle">POST /v1/chat</text>
+        <path d="M112 166H182" stroke="#9aa6b8" stroke-width="1.5" marker-end="url(#ah)"/>
+        <path d="M250 130 L250 202 L286 166 Z" fill="rgba(109,140,255,.16)" stroke="#6d8cff" stroke-width="1.6"/>
+        <text x="268" y="112" fill="#9b6dff" font-size="13" text-anchor="middle">PRISM</text>
+        <text x="268" y="226" fill="#9aa6b8" font-size="11" text-anchor="middle">路由 + 计费 + 插件</text>
+        <path d="M182 158 L250 150" stroke="#6d8cff" stroke-width="2" marker-end="url(#ah)"/>
+        <path d="M286 158 L372 84" stroke="#4ad6e6" stroke-width="2" marker-end="url(#ah)"/>
+        <path d="M286 162 L372 150" stroke="#9b6dff" stroke-width="2" marker-end="url(#ah)"/>
+        <path d="M286 170 L372 216" stroke="#f5b84b" stroke-width="2" marker-end="url(#ah)"/>
+        <path d="M286 176 L372 282" stroke="#46d69a" stroke-width="2" marker-end="url(#ah)"/>
+        <g fill="#161b26" stroke="#2a3342">
+          <rect x="374" y="64" width="130" height="40" rx="8"/>
+          <rect x="374" y="130" width="130" height="40" rx="8"/>
+          <rect x="374" y="196" width="130" height="40" rx="8"/>
+          <rect x="374" y="262" width="130" height="40" rx="8"/>
+        </g>
+        <g fill="#e8edf5" font-size="12" text-anchor="middle">
+          <text x="439" y="88">渠道 A · 低延迟</text>
+          <text x="439" y="154">渠道 B · 低成本</text>
+          <text x="439" y="220">渠道 C · 高可用</text>
+          <text x="439" y="286">渠道 D · 备用</text>
+        </g>
+        <g fill="#9aa6b8" font-size="10" font-family="monospace" text-anchor="middle">
+          <text x="439" y="100">184ms</text>
+          <text x="439" y="166">0.72x</text>
+          <text x="439" y="232">99.9%</text>
+          <text x="439" y="298">standby</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section class="block tint" id="sandbox">
+  <div class="container">
+    <div class="sec-head">
+      <div class="eyebrow">TRY IT</div>
+      <h2>30 秒在线体验</h2>
+      <p>不用注册，模拟一次请求经过网关的完整过程：鉴权、路由、渠道选择、插件钩子、响应计费。</p>
+    </div>
+    <div class="sandbox">
+      <div class="sandbox-panel">
+        <label>输入提示词</label>
+        <textarea id="sb-prompt">帮我写一封自我介绍邮件</textarea>
+        <label style="margin-top:14px">目标模型</label>
+        <select id="sb-model">
+          <option>gpt-4o</option>
+          <option>claude-sonnet-4</option>
+          <option>deepseek-chat</option>
+          <option>qwen-plus</option>
+        </select>
+        <label style="margin-top:14px"><input type="checkbox" id="sb-plugin" checked style="width:auto;margin-right:8px">启用风控插件</label>
+        <div style="margin-top:18px"><button class="btn btn-primary" id="sandbox-run">运行一次 →</button></div>
+      </div>
+      <div class="sandbox-panel">
+        <label>网关处理日志</label>
+        <div class="sandbox-log" id="sb-log">&gt; 等待运行…</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="block">
+  <div class="container">
+    <div class="sec-head">
+      <div class="eyebrow">CORE</div>
+      <h2>核心能力</h2>
+      <p>网关该有的都有，不该 bundling 的都没有。每个模块边界清晰，可独立替换。</p>
+    </div>
+    <div class="grid grid-3">
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#6d8cff" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2" fill="#6d8cff"/><circle cx="16" cy="12" r="2" fill="#4ad6e6"/></svg></div>
+        <h3>智能路由</h3>
+        <p>按延迟、成本、可用性分发请求。渠道健康众包，用的人越多，路由越聪明。</p>
+      </div>
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#9b6dff" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg></div>
+        <h3>实时计费</h3>
+        <p>按模型倍率与用量结算，额度预警、账单报表、多维度统计，全部本地可控。</p>
+      </div>
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#4ad6e6" stroke-width="1.8"><path d="M12 3l8 4v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V7l8-4z"/></svg></div>
+        <h3>鉴权与密钥</h3>
+        <p>API Key 创建、轮换、限额、撤销。团队角色隔离，密钥永不上传云端。</p>
+      </div>
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#f5b84b" stroke-width="1.8"><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/><circle cx="12" cy="12" r="3"/></svg></div>
+        <h3>插件体系</h3>
+        <p>独立进程加载，签名校验后执行。商业插件按 SKU 放行，不链接核心代码。</p>
+      </div>
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#46d69a" stroke-width="1.8"><path d="M4 12a8 8 0 0116 0"/><path d="M12 12l5-3"/><circle cx="12" cy="12" r="2"/></svg></div>
+        <h3>云-端联动</h3>
+        <p>云端发策略，本地做执行。配置、插件、授权可同步；断网全功能继续跑。</p>
+      </div>
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#6d8cff" stroke-width="1.8"><path d="M8 6h8M8 12h8M8 18h5"/><rect x="3" y="3" width="18" height="18" rx="3"/></svg></div>
+        <h3>多语言控制台</h3>
+        <p>中文默认，多语言可选。面向用户的提示全部中文，协议错误保持标准英文。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="block">
+  <div class="container">
+    <div class="sec-head">
+      <div class="eyebrow">OPEN</div>
+      <h2>透明构建</h2>
+      <p>基于开源项目深度定制，遵循 AGPL-3.0，保留上游归属。我们不假装“完全从零”，我们把边界写清楚。</p>
+    </div>
+    <div class="status-row">
+      <div class="status-item"><span class="dot ok"></span><span class="name">核心许可</span><span class="val">AGPL-3.0</span></div>
+      <div class="status-item"><span class="dot ok"></span><span class="name">当前版本</span><span class="val">v1.0.0+hc79</span></div>
+      <div class="status-item"><span class="dot ok"></span><span class="name">构建状态</span><span class="val">success</span></div>
+      <div class="status-item"><span class="dot ok"></span><span class="name">文档</span><span class="val">持续更新</span></div>
+    </div>
+    <p style="color:var(--muted);font-size:13px;margin-top:22px">PrismHub 基于 New API（QuantumNous）与 One API（JustSong）开源项目演进，按 AGPL-3.0 保留许可与上游归属。自研部分包括路由、计费、插件体系与云-端联动。</p>
+  </div>
+</section>
+
+<section class="block tint" style="text-align:center">
+  <div class="container">
+    <h2 style="font-size:30px;margin:0 0 12px">现在就开始</h2>
+    <p style="color:var(--muted);margin:0 0 26px">核心开源免费，下载即用。插件和云端服务按需启用。</p>
+    <div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap">
+      <a href="download.html" class="btn btn-primary">下载部署</a>
+      <a href="pricing.html" class="btn btn-ghost">查看定价</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <div class="logo" style="margin-bottom:12px">PrismHub</div>
+        <p>自研 AI 模型网关。一个请求，多条路径。</p>
+      </div>
+      <div><h4>产品</h4><a href="product.html">核心能力</a><a href="download.html">下载部署</a><a href="pricing.html">定价</a></div>
+      <div><h4>资源</h4><a href="docs.html">快速开始</a><a href="docs.html">API 参考</a><a href="docs.html">插件开发</a><a href="status.html">服务状态</a><a href="changelog.html">更新日志</a></div>
+      <div><h4>生态</h4><a href="market.html">插件市场</a><a href="changelog.html">更新日志</a><a href="index.html#sandbox">在线体验</a></div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 PrismHub · AGPL-3.0</span>
+      <span>基于 New API / One API 开源项目演进 · 保留上游归属</span>
+    </div>
+  </div>
+</footer>
+
+<script src="assets/js/main.js?v=20261227"></script>
+</body>
+</html>

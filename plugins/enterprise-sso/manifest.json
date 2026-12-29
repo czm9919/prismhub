@@ -1,0 +1,18 @@
+{
+  "name": "enterprise-sso",
+  "display_name": "企业 SSO",
+  "description": "商业插件：基于 HMAC 签名令牌的企业单点登录校验与角色组映射。",
+  "author": "PrismHub Labs",
+  "version": "1.0.3",
+  "entrypoint": "bin/enterprise-sso",
+  "runtime": "process",
+  "permissions": [
+    "config_read",
+    "hook.request",
+    "storage_read"
+  ],
+  "required_sku": "prismhub.enterprise",
+  "min_core_version": "v1.0.0",
+  "dependencies": [],
+  "signature": ""
+}

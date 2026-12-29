@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>更新日志 - PrismHub</title><meta name="description" content="PrismHub 更新日志：每个版本做了什么，公开透明">
+<link rel="icon" href="favicon.ico" type="image/x-icon">
+<link rel="stylesheet" href="assets/css/style.css"></head><body>
+<header class="nav"><div class="nav-inner">
+  <a class="logo" href="index.html"><img class="logo-mark" src="assets/img/prismhub-mark.png" alt="PrismHub">PrismHub</a>
+  <nav class="nav-links"><a href="product.html">产品</a><a href="market.html">插件市场</a><a href="pricing.html">定价</a><a href="docs.html">文档</a><a href="status.html">状态</a><a href="changelog.html" class="active">更新日志</a><a href="download.html">下载</a></nav>
+  <div class="nav-actions"><a href="docs.html" class="btn btn-ghost btn-sm">快速开始</a><a href="download.html" class="btn btn-primary btn-sm">立即部署</a></div>
+</div></header>
+<main>
+<section class="block"><div class="container">
+  <div class="sec-head"><div class="eyebrow">CHANGELOG</div><h1>更新日志</h1><p>每个版本做了什么，公开透明。按时间从新到旧排列。</p></div>
+  <div class="release-list">
+    <div class="release">
+      <div class="release-meta"><span class="release-ver">v1.0.0+hc79</span><span class="release-date">2026-12-21</span><span class="release-tags"><span class="badge-tag compliance">合规</span><span class="badge-tag info">优化</span></span></div>
+      <ul>
+        <li>产品层去除上游品牌痕迹，界面、文档与安装包统一为 PrismHub 品牌。</li>
+        <li>保留 AGPL-3.0 许可与上游归属声明，自研部分与上游边界写清楚。</li>
+        <li>插件市场源切换至自有站点，签名分发与验签加载链路保持不变。</li>
+      </ul>
+    </div>
+    <div class="release">
+      <div class="release-meta"><span class="release-ver">v1.0.0+hc78</span><span class="release-date">2026-12-14</span><span class="release-tags"><span class="badge-tag free">功能</span><span class="badge-tag info">优化</span></span></div>
+      <ul>
+        <li>新增插件生命周期内核，覆盖安装、启用、停用、卸载与失败回滚。</li>
+        <li>新增插件管理页，可查看插件状态、版本与签名验证结果。</li>
+        <li>Delta API 品牌统一，接口命名、错误提示与文档保持一致。</li>
+      </ul>
+    </div>
+    <div class="release">
+      <div class="release-meta"><span class="release-ver">v1.0.0+hc46</span><span class="release-date">2026-11-20</span><span class="release-tags"><span class="badge-tag free">功能</span><span class="badge-tag fix">修复</span></span></div>
+      <ul>
+        <li>通知类型拆分为额度、安全、系统三类，可按类型配置接收方式。</li>
+        <li>面向用户的提示全面中文化，协议错误继续保持标准英文。</li>
+        <li>新增邮件通知通道，并修复发送失败后未重试的问题。</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<section class="block tint"><div class="container">
+  <div class="sec-head"><div class="eyebrow">VERSION</div><h2>版本与许可</h2><p>当前稳定版本与许可信息，详情见<a href="status.html" style="color:var(--brand)"> 服务状态 →</a>。</p></div>
+  <div class="status-row">
+    <div class="status-item"><span class="dot ok"></span><span class="name">当前版本</span><span class="val">v1.0.0+hc79</span></div>
+    <div class="status-item"><span class="dot ok"></span><span class="name">核心许可</span><span class="val">AGPL-3.0</span></div>
+    <div class="status-item"><span class="dot ok"></span><span class="name">镜像标签</span><span class="val">latest</span></div>
+  </div>
+</div></section>
+</main>
+<footer><div class="container">
+  <div class="footer-grid"><div><div class="logo" style="margin-bottom:12px">PrismHub</div><p>自研 AI 模型网关。一个请求，多条路径。</p></div>
+  <div><h4>产品</h4><a href="product.html">核心能力</a><a href="download.html">下载部署</a><a href="pricing.html">定价</a></div>
+  <div><h4>资源</h4><a href="docs.html">快速开始</a><a href="docs.html">API 参考</a><a href="docs.html">插件开发</a><a href="status.html">服务状态</a><a href="changelog.html">更新日志</a></div>
+  <div><h4>生态</h4><a href="market.html">插件市场</a><a href="changelog.html">更新日志</a><a href="index.html#sandbox">在线体验</a></div></div>
+  <div class="footer-bottom"><span>© 2026 PrismHub · AGPL-3.0</span><span>基于 New API / One API 开源项目演进 · 保留上游归属</span></div>
+</div></footer>
+<script src="assets/js/main.js?v=20261227"></script></body></html>

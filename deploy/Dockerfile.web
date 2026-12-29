@@ -1,0 +1,27 @@
+# syntax=docker/dockerfile:1
+# =============================================================================
+# PrismHub Web 入口（nginx）：官网 + 用户控制台 + 运营后台 + API 反向代理
+# -----------------------------------------------------------------------------
+# 构建上下文：prismhub 根目录（docker-compose.yml 中 context: ..，
+#            Dockerfile 路径 deploy/Dockerfile.web）
+# 三个站点均为纯静态资源（HTML/CSS/JS/图片，hash 路由 SPA），无需 Node 构建。
+# =============================================================================
+
+FROM nginx:1.27-alpine
+
+# 站点静态资源（COPY 的源路径相对于构建上下文 = prismhub 根目录）
+COPY website /usr/share/nginx/html/website
+COPY console /usr/share/nginx/html/console
+COPY admin   /usr/share/nginx/html/admin
+
+# 站点配置：替换镜像自带的 /etc/nginx/conf.d/default.conf
+# 已包含 gzip、缓存头（html no-cache / 静态资源短缓存）、/api/ 与 /public-key 反代、/health 别名
+COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
+
+EXPOSE 80
+
+# 健康检查：直接探测本机 nginx 托管的官网首页
+HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=5 \
+    CMD wget -q -O /dev/null http://127.0.0.1/website/index.html || exit 1
+
+# 沿用官方镜像默认 CMD：nginx -g 'daemon off;'

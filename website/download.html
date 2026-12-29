@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>下载 - PrismHub</title><meta name="description" content="下载并部署 PrismHub 自研 AI 模型网关">
+<link rel="icon" href="favicon.ico" type="image/x-icon">
+<link rel="stylesheet" href="assets/css/style.css"></head><body>
+<header class="nav"><div class="nav-inner">
+  <a class="logo" href="index.html"><img class="logo-mark" src="assets/img/prismhub-mark.png" alt="PrismHub">PrismHub</a>
+  <nav class="nav-links"><a href="product.html">产品</a><a href="market.html">插件市场</a><a href="pricing.html">定价</a><a href="docs.html">文档</a><a href="status.html">状态</a><a href="changelog.html">更新日志</a><a href="download.html" class="active">下载</a></nav>
+  <div class="nav-actions"><a href="docs.html" class="btn btn-ghost btn-sm">快速开始</a><a href="#deploy" class="btn btn-primary btn-sm">部署指南</a></div>
+</div></header>
+<main>
+<section class="block"><div class="container">
+  <div class="sec-head"><div class="eyebrow">DOWNLOAD</div><h1>选择部署方式</h1><p>核心开源免费。所有包都带校验值，下载后请先校验。</p></div>
+  <div class="grid grid-3">
+    <div class="card"><div class="badge-tag free">推荐</div><h3>Docker 镜像</h3><p>一条命令启动，适合大多数场景。支持 amd64 / arm64。</p><div class="code" style="margin-top:14px">docker pull prismhub/gateway:latest</div></div>
+    <div class="card"><div class="badge-tag">二进制</div><h3>独立可执行文件</h3><p>无需 Docker，直接运行。适合轻量部署和内网环境。</p><div class="code" style="margin-top:14px">prismhub-linux-amd64.tar.gz</div></div>
+    <div class="card"><div class="badge-tag">源码</div><h3>源码构建</h3><p>Go 1.22+ 编译，完全自主可控。AGPL-3.0 许可。</p><div class="code" style="margin-top:14px">git clone prismhub/gateway</div></div>
+  </div>
+  <div class="status-row" style="margin-top:24px">
+    <div class="status-item"><span class="dot ok"></span><span class="name">最新版本</span><span class="val">v1.0.0+hc79</span></div>
+    <div class="status-item"><span class="dot ok"></span><span class="name">构建</span><span class="val">success</span></div>
+    <div class="status-item"><span class="dot ok"></span><span class="name">许可</span><span class="val">AGPL-3.0</span></div>
+  </div>
+</div></section>
+
+<section class="block tint" id="deploy"><div class="container">
+  <div class="sec-head"><div class="eyebrow">QUICK START</div><h2>三步部署</h2><p>从下载到可用，不到五分钟。</p></div>
+  <div class="grid grid-2">
+    <div>
+      <div class="step-list">
+        <div class="step"><h3>拉取并启动</h3><p>用 Docker 启动网关，默认监听 3000 端口。</p></div>
+        <div class="step"><h3>初始化管理员</h3><p>首次访问引导你创建管理员账号和初始密钥。</p></div>
+        <div class="step"><h3>添加渠道</h3><p>填入上游 Base URL 和密钥，开始转发请求。</p></div>
+      </div>
+    </div>
+    <div>
+      <div class="code"><span class="c"># 一键启动</span>
+docker run -d \
+  --name prismhub \
+  -p 3000:3000 \
+  -v prismhub-data:/app/data \
+  prismhub/gateway:latest
+
+<span class="c"># 校验下载包</span>
+sha256sum -c prismhub.sha256
+
+<span class="c"># 打开控制台</span>
+http://localhost:3000</div>
+      <p style="color:var(--muted);font-size:13px;margin-top:16px">完整参数与环境变量见 <a href="docs.html" style="color:var(--brand)">文档 →</a></p>
+    </div>
+  </div>
+</div></section>
+
+<section class="block"><div class="container">
+  <div class="sec-head"><div class="eyebrow">VERIFY</div><h2>校验值</h2><p>官方发布包均附带 SHA256 校验文件。请勿使用未经校验的二进制。</p></div>
+  <div class="code">prismhub-linux-amd64.tar.gz  sha256: 待发布
+prismhub-linux-arm64.tar.gz  sha256: 待发布
+prismhub-windows-amd64.zip   sha256: 待发布</div>
+</div></section>
+</main>
+<footer><div class="container">
+  <div class="footer-grid"><div><div class="logo" style="margin-bottom:12px">PrismHub</div><p>自研 AI 模型网关。一个请求，多条路径。</p></div>
+  <div><h4>产品</h4><a href="product.html">核心能力</a><a href="download.html">下载部署</a><a href="pricing.html">定价</a></div>
+  <div><h4>资源</h4><a href="docs.html">快速开始</a><a href="docs.html">API 参考</a><a href="docs.html">插件开发</a><a href="status.html">服务状态</a><a href="changelog.html">更新日志</a></div>
+  <div><h4>生态</h4><a href="market.html">插件市场</a><a href="changelog.html">更新日志</a><a href="index.html#sandbox">在线体验</a></div></div>
+  <div class="footer-bottom"><span>© 2026 PrismHub · AGPL-3.0</span><span>基于 New API / One API 开源项目演进 · 保留上游归属</span></div>
+</div></footer>
+<script src="assets/js/main.js?v=20261227"></script></body></html>

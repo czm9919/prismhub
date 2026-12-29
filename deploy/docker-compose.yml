@@ -1,0 +1,72 @@
+# =============================================================================
+# PrismHub 部署编排（Docker Compose v2；version 字段已省略）
+# -----------------------------------------------------------------------------
+# 用法：
+#   cd prismhub/deploy
+#   docker compose up --build -d       # 构建并后台启动
+#   docker compose ps                  # 查看状态
+#   docker compose logs -f             # 查看日志
+#   docker compose down                # 停止并移除容器（保留数据卷）
+#
+# 说明：
+#   - 两个服务的构建上下文（context）都是 prismhub 根目录（..），
+#     Dockerfile 位于 deploy/ 下，所以 dockerfile 写 deploy/xxx；
+#     对应的忽略规则在 prismhub/.dockerignore（只读取上下文根目录下的该文件）。
+#   - 对外入口是 web（宿主机 18088 -> 容器 80），/api/、/public-key、/health 由 nginx 反代到 authcenter。
+# =============================================================================
+name: prismhub
+
+services:
+  # 授权中心：账号鉴权、License 签发/激活/心跳/吊销、SKU 与订单（唯一有状态服务）
+  authcenter:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.authcenter
+    image: prismhub/authcenter:local
+    container_name: prismhub-authcenter
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+      # 初始管理员账号可由宿主机环境变量或同目录 .env 覆盖；留空则沿用本地骨架默认 admin/admin123。
+      # 线上首次部署建议先设置 PRISMHUB_ADMIN_PASSWORD 为强口令，避免仓库内置默认口令生效。
+      PRISMHUB_ADMIN_USERNAME: ${PRISMHUB_ADMIN_USERNAME:-}
+      PRISMHUB_ADMIN_PASSWORD: ${PRISMHUB_ADMIN_PASSWORD:-}
+    ports:
+      # 宿主机 18080 直连授权中心（避开已占用端口），便于本地调试与网关直连公钥接口；
+      # 生产环境建议删除此映射，只暴露 web 的 18088（由反代统一走 HTTPS）。
+      - "18080:8080"
+    volumes:
+      # 命名卷挂载到容器 /data：保存 authcenter.json（业务数据 + SessionSecret）与 priv.key / pub.key
+      - authdata:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/health"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  # Web 入口：nginx 托管官网 / 用户控制台 / 运营后台，并把 /api/、/public-key、/health 反代给授权中心
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.web
+    image: prismhub/web:local
+    container_name: prismhub-web
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+    ports:
+      # 宿主机 18088 -> 容器 80；对外入口：http://<host>:18088/website/index.html
+      - "18088:80"
+      # 宿主机 18089 -> 容器 18089；原 newAPI / AetherGate 客户测试端反代入口
+      - "18089:18089"
+    depends_on:
+      authcenter:
+        # nginx 启动时会解析 upstream 主机名 authcenter，必须等授权中心健康后再启动，
+        # 否则会因 "host not found in upstream" 退出。
+        condition: service_healthy
+
+volumes:
+  # 命名卷：保存授权中心数据与密钥。docker compose down 不会删除它，只有 down -v 或手动 docker volume rm 才会删除。
+  authdata:
+    name: prismhub_authdata

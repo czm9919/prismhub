@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="PrismHub 单色商标">
+  <g fill="none" stroke="#ffffff" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M446 256 L351 420.5 L161 420.5 L66 256 L161 91.5 L351 91.5 Z" stroke-width="15"/>
+    <path d="M404 256 L330 384.2 L182 384.2 L108 256 L182 127.8 L330 127.8 Z" stroke-opacity="0.4" stroke-width="4"/>
+    <g stroke-opacity="0.22" stroke-width="3">
+      <line x1="256" y1="256" x2="446" y2="256"/><line x1="256" y1="256" x2="351" y2="420.5"/>
+      <line x1="256" y1="256" x2="161" y2="420.5"/><line x1="256" y1="256" x2="66" y2="256"/>
+      <line x1="256" y1="256" x2="161" y2="91.5"/><line x1="256" y1="256" x2="351" y2="91.5"/>
+    </g>
+    <line x1="126" y1="256" x2="244" y2="256" stroke-opacity="0.7" stroke-width="13"/>
+    <line x1="256" y1="256" x2="388" y2="180" stroke-width="12"/>
+    <line x1="256" y1="256" x2="402" y2="256" stroke-width="12"/>
+    <line x1="256" y1="256" x2="388" y2="332" stroke-width="12"/>
+  </g>
+  <g fill="#ffffff">
+    <circle cx="446" cy="256" r="8"/><circle cx="351" cy="420.5" r="8"/><circle cx="161" cy="420.5" r="8"/>
+    <circle cx="66" cy="256" r="8"/><circle cx="161" cy="91.5" r="8"/><circle cx="351" cy="91.5" r="8"/>
+    <circle cx="250" cy="256" r="15"/>
+  </g>
+</svg>

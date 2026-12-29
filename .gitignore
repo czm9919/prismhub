@@ -1,0 +1,46 @@
+# Go 构建产物
+*.exe
+*.exe~
+*.test
+*.out
+
+# 本地数据与密钥
+*.key
+*.json
+!**/manifest.json
+!**/manifest.example.json
+authorization-center/_e2e*.json
+authorization-center/authcenter.json
+
+# 打包产物
+*.zip
+*.sig
+*.sha256
+# 例外：随包商业插件是镜像的构建输入（deploy/Dockerfile.authcenter 会 COPY 进镜像，
+# 授权中心启动时 -seed-plugins 幂等上架），必须进仓库，否则 clone 后构建即失败。
+# 内容由 scripts/pack-dist-plugins.py 从 plugins/<name>/ 可复现生成。
+!dist-plugins/
+!dist-plugins/*.zip
+
+# 截图/预览产物
+*.png
+
+# 前端
+node_modules/
+
+# 部署环境变量（含初始管理员口令等敏感配置，仅保留 .env.example）
+.env
+deploy/.env
+!deploy/.env.example
+
+# 部署运行产物（临时版本覆盖、版本记录、备份归档）
+deploy/docker-compose.tag.yml
+deploy/.deployed-version
+deploy/backups/
+
+# 本地验收/冒烟的运行目录（含私钥与数据文件，绝不入库）
+_smoke/
+_accept/
+probe-site/
+accept-site/
+shots-site/

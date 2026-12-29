@@ -1,0 +1,54 @@
+# PrismHub CI：任意 push 与 PR 触发，只做校验，不发布。
+name: CI
+
+on:
+  push:
+    branches: [ '**' ]
+  pull_request:
+
+jobs:
+  go-tests:
+    name: Go 模块测试
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        module:
+          - license/go
+          - authorization-center
+          - plugin-sdk
+          - gateway-license
+          - plugin-tools
+          - gateway-cloud
+          - plugin-host
+          - plugins/advanced-channel
+          - plugins/guard-audit
+          - plugins/enterprise-sso
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: ${{ matrix.module }}/go.mod
+          cache-dependency-path: ${{ matrix.module }}/go.mod
+      - name: 运行测试
+        working-directory: ${{ matrix.module }}
+        run: |
+          test -z "$(gofmt -l .)" || { echo "格式不合规"; gofmt -l .; exit 1; }
+          go vet ./...
+          go build ./...
+          go test -count=1 ./...
+
+  frontend-check:
+    name: 前端语法与 JSON 校验
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: JS 语法检查
+        run: |
+          for f in website/assets/js/*.js console/assets/js/*.js admin/assets/js/*.js; do
+            node --check "$f" || exit 1
+          done
+      - name: JSON 合法性
+        run: python3 -c "import json,glob; [json.load(open(f,encoding='utf-8')) for f in glob.glob('**/*.json',recursive=True) if '/node_modules/' not in f]; print('JSON OK')"

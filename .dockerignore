@@ -1,0 +1,46 @@
+# =============================================================================
+# PrismHub 根目录 .dockerignore
+# -----------------------------------------------------------------------------
+# 为什么放在 prismhub 根目录而不是 deploy/ 下：
+#   Docker 只读取「构建上下文（context）根目录」中的 .dockerignore。
+#   docker-compose.yml 中两个服务的 context 都是 prismhub 根目录（..），
+#   因此只有 prismhub/.dockerignore 生效；deploy/.dockerignore 不会被读取。
+#
+# 目标：
+#   1. 把编译产物、本地运行数据排除出构建上下文，加快上传速度；
+#   2. 防止本地密钥/运行数据（deploy/.runtime 下的 priv.key、authcenter.json、SessionSecret）进入镜像。
+# =============================================================================
+
+# ---------- 本地运行数据（含私钥与 SessionSecret，绝不能进入镜像）----------
+.runtime
+**/.runtime
+*.log
+**/*.log
+
+# ---------- 编译产物（Linux 侧由 Dockerfile 内 go build 重新编译）----------
+*.exe
+**/*.exe
+**/licttool
+**/authcenter
+
+# ---------- 依赖目录 ----------
+node_modules
+**/node_modules
+
+# ---------- 版本控制 / 编辑器 / 系统杂项 ----------
+.git
+.gitignore
+.vscode
+.idea
+**/.DS_Store
+Thumbs.db
+
+# ---------- 设计稿、草稿与临时校验产物 ----------
+brand
+**/brand
+scratch
+**/scratch
+_wv*
+**/_wv*
+preview*.png
+**/preview*.png

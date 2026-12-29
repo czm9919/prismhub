@@ -1,0 +1,96 @@
+# PrismHub（棱镜网关）
+
+**一个请求，多条路径。** 面向自研场景的 AI 模型网关：路由、计费、鉴权、插件体系全部自主掌控。
+
+- 核心 **AGPL-3.0 开源免费**，可完全离线运行；
+- 云端能力（授权中心、模型市场、配置同步、监控）**全部可选**——云端挂了，网关不停；
+- 商业插件独立进程运行、签名分发、验签加载，按 SKU 授权，不链接核心代码。
+
+> 本项目**基于开源项目深度定制，AGPL 归属与上游版权完整保留**。自研部分与上游边界在代码注释与本文档中写明，不做「完全自研」的表述。
+
+---
+
+## 目录结构
+
+| 目录 | 作用 | 语言/运行时 |
+|---|---|---|
+| `authorization-center/` | 授权中心：账号、License 签发与撤销、设备令牌、插件分发与签名、审计 | Go |
+| `license/` | License v1 规范实现与 `lictool` 命令行 | Go |
+| `gateway-license/` | 网关侧授权校验（公钥验签、状态机、宽限期） | Go |
+| `gateway-cloud/` | 网关侧云-端联动客户端（心跳、配置同步、遥测、插件下载） | Go |
+| `plugin-sdk/` | 插件 manifest v2 与 Go SDK | Go |
+| `plugin-host/` | 插件宿主：独立进程、验签、生命周期、崩溃隔离 | Go |
+| `plugin-tools/` | `prism-pack`：插件打包与签名工具 | Go |
+| `plugins/` | 随包商业插件（advanced-channel / guard-audit / enterprise-sso） | Go |
+| `dist-plugins/` | 随包插件构建产物（可复现生成，供授权中心播种） | zip |
+| `console/` | 用户控制台（纯前端，hash 路由） | 静态 HTML/JS |
+| `admin/` | 运营后台（纯前端，hash 路由） | 静态 HTML/JS |
+| `website/` | 官网（静态站点） | 静态 HTML/CSS |
+| `brand/` | 商标与视觉资产 | SVG/PNG |
+| `deploy/` | Docker Compose、Nginx、构建镜像、备份脚本 | Docker |
+| `docs/` | 云-端协议规范（7 份）与自动部署说明 | Markdown |
+
+## 快速开始（本地）
+
+```bash
+# 授权中心（默认 :8080，首次启动自动创建 admin/admin123 —— 仅本地骨架默认）
+cd authorization-center && go run . -addr 127.0.0.1:8080 -store ./authcenter.json -key ./priv.key
+
+# 打开控制台 / 后台 / 官网（任意静态服务器，从仓库根目录起）
+python -m http.server 18080
+# 控制台  http://127.0.0.1:18080/console/index.html
+# 运营后台 http://127.0.0.1:18080/admin/index.html
+# 官网    http://127.0.0.1:18080/website/index.html
+```
+
+两站登录框的「API 地址」填授权中心地址（留空则用当前站点源）。接口不可达时会给出中文提示并保留演示数据视图，不会白屏。
+
+## 生产部署
+
+完整流程见 [`docs/AUTO-DEPLOY.md`](docs/AUTO-DEPLOY.md)，一条命令起全栈：
+
+```bash
+cd deploy && cp .env.example .env   # 必填：管理员口令、域名、镜像版本
+docker compose -f docker-compose.prod.yml up -d
+```
+
+**上线前必须做的三件事**（做不到就不要对外）：
+
+1. **改掉默认管理员口令。** 通过环境变量 `PRISMHUB_ADMIN_PASSWORD` 设定，或登录后用 `-reset-admin` 离线重置。仓库默认口令只用于本地骨架。
+2. **收窄 CORS。** `authorization-center/cors.go` 当前是 `Access-Control-Allow-Origin: *`（开发期便于跨源联调）。生产必须改为控制台域名白名单，并且只经 HTTPS 暴露。
+3. **保护私钥与数据文件。** `priv.key` 只在授权中心，网关侧只持公钥；`authcenter.json` 含账号哈希与授权记录，需备份且不可公开。二者均已在 `.gitignore` 中排除。
+
+## 构建与测试
+
+```bash
+# 全量测试（10 个模块，零外部依赖，仅授权中心与 gateway-cloud 依赖 golang.org/x/crypto）
+for m in license/go authorization-center gateway-license gateway-cloud \
+         plugin-sdk plugin-tools plugin-host \
+         plugins/advanced-channel plugins/guard-audit plugins/enterprise-sso; do
+  (cd "$m" && go test -count=1 ./...) || echo "FAIL $m"
+done
+
+# 端到端冒烟（需先编译 authorization-center 到 _smoke/authcenter.exe）
+cd authorization-center && go build -o ../_smoke/authcenter.exe .
+python ../_smoke/smoke.py
+```
+
+冒烟脚本只用标准库、只打真实 HTTP，断言失败即非零退出，覆盖 13 个分组（健康/公钥、注册登录、管理员边界、插件播种可见性、SKU 目录、插件门控、配置模板、用量、告警、撤销、`/v1` 别名、设备通道、重启持久化）。
+
+## 安全边界（设计约束，不是待办）
+
+- **密钥不出本地**：渠道密钥与模型 Key 只存网关本地，云端只下发策略与签名包。
+- **身份不靠自证**：插件下发的 SKU 门控以服务端授权记录（`licenseGatesLocked`）为唯一来源；设备令牌已绑定具体授权，客户端自报的 `sku` **只能收窄、不能放大**，伪造 `granted_skus` 无效。清单、下载、签名三个接口同一口径。
+- **下行必验签**：插件包与配置均带 Ed25519 签名，校验失败一律拒绝。
+- **遥测默认关闭**：用户主动开启才上报，字段白名单，不含请求内容。
+- **远程会话须授权**：一次性授权码 + 用户确认 + 只读 + 可中断 + 全程审计。
+
+## 已知限制
+
+- 控制台与后台是**纯前端 + 真实接口**：后端未提供的列表（如真实订单）会显示空态或演示数据，界面上有明确标注。
+- `deploy/` 的 Compose 面向单机；多副本与高可用未包含在内。
+- 插件的「21 域迁移」尚未全部收口，部分域仍按路由静态导入。
+
+## 许可
+
+核心采用 **AGPL-3.0**，许可全文见 [`COPYING`](COPYING)，归属与上游边界见 [`NOTICE.md`](NOTICE.md)。上游版权与归属声明保留在对应文件头。商业插件与云端服务为单独授权，不在此许可范围内。

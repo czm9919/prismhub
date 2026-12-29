@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>定价 - PrismHub</title><meta name="description" content="PrismHub 定价：核心开源免费，插件收费，云端可选">
+<link rel="icon" href="favicon.ico" type="image/x-icon">
+<link rel="stylesheet" href="assets/css/style.css"></head><body>
+<header class="nav"><div class="nav-inner">
+  <a class="logo" href="index.html"><img class="logo-mark" src="assets/img/prismhub-mark.png" alt="PrismHub">PrismHub</a>
+  <nav class="nav-links"><a href="product.html">产品</a><a href="market.html">插件市场</a><a href="pricing.html" class="active">定价</a><a href="docs.html">文档</a><a href="status.html">状态</a><a href="changelog.html">更新日志</a><a href="download.html">下载</a></nav>
+  <div class="nav-actions"><a href="docs.html" class="btn btn-ghost btn-sm">快速开始</a><a href="download.html" class="btn btn-primary btn-sm">立即部署</a></div>
+</div></header>
+<main>
+<section class="block"><div class="container">
+  <div class="sec-head"><div class="eyebrow">PRICING</div><h1>简单透明的定价</h1><p>核心永远开源免费。收费的是插件许可、云端服务和商业支持，不是网关本身。</p></div>
+  <div class="plans">
+    <div class="plan"><h3>社区版</h3><div class="price">¥0 <small>/ 永久</small></div><p style="color:var(--muted);font-size:14px">核心网关，完整可用，不阉割。</p>
+      <ul><li>开源核心 AGPL-3.0</li><li>基础路由与计费</li><li>OpenAI 兼容 API</li><li>基础插件运行时</li><li>社区支持</li></ul>
+      <div style="margin-top:20px"><a href="download.html" class="btn btn-ghost" style="width:100%">免费下载</a></div>
+    </div>
+    <div class="plan hot"><span class="tag">推荐</span><h3>Pro 订阅</h3><div class="price">¥39 <small>/ 节点 / 月</small></div><p style="color:var(--muted);font-size:14px">全插件包 + 云端增强。</p>
+      <ul><li>全部商业插件</li><li>云端配置同步</li><li>价格表同步</li><li>灰度发布与回滚</li><li>邮件工单支持</li></ul>
+      <div style="margin-top:20px"><a href="market.html" class="btn btn-primary" style="width:100%">查看插件</a></div>
+    </div>
+    <div class="plan"><h3>企业版</h3><div class="price">按需 <small>/ 年</small></div><p style="color:var(--muted);font-size:14px">私有化部署与专属服务。</p>
+      <ul><li>私有化 Cloud</li><li>SSO 与子账号</li><li>远程运维与审计</li><li>专属插件定制</li><li>SLA 与专属支持</li></ul>
+      <div style="margin-top:20px"><a href="docs.html" class="btn btn-ghost" style="width:100%">联系我们</a></div>
+    </div>
+  </div>
+
+  <div class="calc">
+    <h3 style="margin:0 0 6px">费用计算器</h3>
+    <p style="color:var(--muted);font-size:14px;margin:0 0 24px">调整节点数与插件包，实时估算月费。实际以授权中心为准。</p>
+    <div class="calc-row"><label>节点数量</label><input type="range" id="calc-nodes" min="1" max="20" value="1"><span id="calc-nodes-val" style="font-family:var(--mono);color:var(--text)">1</span></div>
+    <div class="calc-row"><label>商业插件</label>
+      <div class="chk">
+        <label><input type="checkbox" data-name="高级渠道" data-price="20" checked>高级渠道 ¥20/节点</label>
+        <label><input type="checkbox" data-name="风控审计" data-price="15" checked>风控审计 ¥15/节点</label>
+        <label><input type="checkbox" data-name="企业 SSO" data-price="25">企业 SSO ¥25/节点</label>
+        <label><input type="checkbox" data-name="告警增强" data-price="10">告警增强 ¥10/节点</label>
+      </div>
+      <span></span>
+    </div>
+    <div class="calc-total"><div><div style="color:var(--muted);font-size:13px">预估月费</div><div id="calc-detail" style="color:var(--muted);font-size:12px;font-family:var(--mono)"></div></div><div class="num" id="calc-total">¥35 / 月</div></div>
+  </div>
+</div></section>
+</main>
+<footer><div class="container">
+  <div class="footer-grid"><div><div class="logo" style="margin-bottom:12px">PrismHub</div><p>自研 AI 模型网关。一个请求，多条路径。</p></div>
+  <div><h4>产品</h4><a href="product.html">核心能力</a><a href="download.html">下载部署</a><a href="pricing.html">定价</a></div>
+  <div><h4>资源</h4><a href="docs.html">快速开始</a><a href="docs.html">API 参考</a><a href="docs.html">插件开发</a><a href="status.html">服务状态</a><a href="changelog.html">更新日志</a></div>
+  <div><h4>生态</h4><a href="market.html">插件市场</a><a href="changelog.html">更新日志</a><a href="index.html#sandbox">在线体验</a></div></div>
+  <div class="footer-bottom"><span>© 2026 PrismHub · AGPL-3.0</span><span>基于 New API / One API 开源项目演进 · 保留上游归属</span></div>
+</div></footer>
+<script src="assets/js/pricing.js?v=20261227"></script><script src="assets/js/main.js?v=20261227"></script></body></html>

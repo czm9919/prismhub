@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="PrismHub 横版带字商标 单色">
+  <g transform="translate(16 16) scale(0.64)">
+    <g fill="none" stroke="#ffffff" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M456 256 L356 429.3 L156 429.3 L56 256 L156 82.7 L356 82.7 Z" stroke-width="18"/>
+      <path d="M256 160 L330 300 L182 300 Z" stroke-width="12"/>
+      <path d="M256 160 L256 300" stroke-opacity="0.3" stroke-width="3"/>
+      <line x1="100" y1="256" x2="205" y2="256" stroke-width="10"/>
+      <line x1="307" y1="256" x2="430" y2="256" stroke-width="10"/>
+      <line x1="307" y1="256" x2="398" y2="190" stroke-width="8"/>
+    </g>
+  </g>
+  <text x="392" y="172" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="94" font-weight="600" letter-spacing="1">PrismHub</text>
+  <text x="396" y="220" fill="#ffffff" fill-opacity="0.75" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="25" font-weight="400" letter-spacing="8">AI MODEL GATEWAY</text>
+  <text x="396" y="258" fill="#ffffff" fill-opacity="0.65" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="22" font-weight="400" letter-spacing="3">一个请求，多条路径</text>
+</svg>

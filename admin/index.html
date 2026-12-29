@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>运营后台 · PrismHub</title>
+<meta name="description" content="PrismHub 运营管理后台 - 一个请求，多条路径。">
+<link rel="icon" href="assets/img/prismhub-logo-64.png" type="image/png">
+<link rel="stylesheet" href="assets/css/admin.css">
+</head>
+<body>
+
+<!-- 管理员登录遮罩：未登录（或离线演示）时才进入后台 -->
+<div class="login-mask" id="loginMask">
+  <div class="login-card" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+    <div class="login-brand">
+      <img src="assets/img/prismhub-logo-64.png" alt="PrismHub">
+      <h2 id="loginTitle">PrismHub 运营后台<small>运营后台 · OPERATIONS CONSOLE</small></h2>
+    </div>
+    <p class="login-sub">使用授权中心管理员账号登录，接入真实 License、订单、设备与审计数据。</p>
+    <form id="loginForm" novalidate autocomplete="off">
+      <div class="field">
+        <label for="loginUser">管理员用户名</label>
+        <input id="loginUser" name="username" type="text" placeholder="admin" autocomplete="username" spellcheck="false">
+      </div>
+      <div class="field">
+        <label for="loginPass">密码</label>
+        <input id="loginPass" name="password" type="password" placeholder="请输入密码" autocomplete="current-password">
+      </div>
+      <div class="field">
+        <label for="loginApi">授权中心 API 地址</label>
+        <input id="loginApi" name="api" type="text" placeholder="http://127.0.0.1:8080" spellcheck="false" autocomplete="off">
+      </div>
+      <p class="login-hint">请使用授权中心管理员账号登录；如忘记密码，请在服务器侧重置授权中心账号。API 地址保存在本机浏览器 <code>localStorage</code>（<code>prismhub_api</code>）。</p>
+      <div class="login-err hidden" id="loginErr" role="alert"></div>
+      <button class="btn btn-primary login-submit" id="loginSubmit" type="submit">登录运营后台</button>
+      <button class="btn btn-ghost login-submit" id="loginDemoBtn" type="button">离线演示模式</button>
+    </form>
+    <p class="login-foot">一个请求，多条路径 · PrismHub 授权中心 · 运营后台</p>
+  </div>
+</div>
+
+<div class="app hidden" id="app">
+
+  <!-- 侧边栏 -->
+  <aside class="sidebar" id="sidebar">
+    <div class="side-brand">
+      <img class="side-mark" src="assets/img/prismhub-logo-64.png" alt="PrismHub">
+      <div class="side-brand-text">
+        <span class="side-name">PrismHub</span>
+        <span class="side-tagline">一个请求，多条路径</span>
+      </div>
+    </div>
+    <div class="side-scope">运营后台 · OPERATIONS</div>
+    <nav class="side-nav" id="sideNav" aria-label="主导航">
+      <a class="side-item" href="#/dashboard" data-route="dashboard">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span>仪表盘</span>
+      </a>
+      <a class="side-item" href="#/licenses" data-route="licenses">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg>
+        <span>License 管理</span>
+      </a>
+      <a class="side-item" href="#/skus" data-route="skus">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg>
+        <span>SKU 与定价</span>
+      </a>
+      <a class="side-item" href="#/orders" data-route="orders">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16l-3-2-4 2-4-2-3 2z"/><path d="M9 9h6M9 13h4"/></svg>
+        <span>订单与支付</span>
+      </a>
+      <a class="side-item" href="#/devices" data-route="devices">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="12" rx="2"/><path d="M9 19h6M12 15v4"/></svg>
+        <span>激活设备</span>
+      </a>
+      <a class="side-item" href="#/plugins" data-route="plugins">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3v4M14 3v4M8 7h8v5a4 4 0 0 1-8 0z"/><path d="M12 16v5"/></svg>
+        <span>插件包管理</span>
+      </a>
+      <a class="side-item" href="#/revocations" data-route="revocations">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>
+        <span>撤销列表</span>
+      </a>
+      <a class="side-item" href="#/audit" data-route="audit">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7v5l3 2"/><path d="M16 3h5v5"/></svg>
+        <span>审计日志</span>
+      </a>
+      <a class="side-item" href="#/settings" data-route="settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>
+        <span>系统设置</span>
+      </a>
+    </nav>
+    <div class="side-foot">
+      <span class="side-version" id="sideVersion">v1.1.0 · 授权中心 API</span>
+    </div>
+  </aside>
+
+  <!-- 主区 -->
+  <div class="main-wrap">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="menu-toggle" id="menuToggle" type="button" aria-label="展开菜单">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <div class="page-heading">
+          <span class="page-crumb">PrismHub</span>
+          <span class="crumb-sep">/</span>
+          <h1 class="page-title" id="pageTitle">运营后台</h1>
+          <span class="badge warn" id="connBadge" style="margin-left:auto">演示模式</span>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <button class="env-tag is-demo" id="connTag" type="button" title="连接状态">
+          <span class="env-dot"></span><span class="conn-text" id="connText">演示模式</span>
+        </button>
+        <button class="icon-btn bell-btn" id="bellBtn" type="button" aria-label="通知">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+          <span class="bell-dot"></span>
+        </button>
+        <button class="icon-btn" id="apiBtn" type="button" aria-label="API 地址设置" title="API 地址设置">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.8 1.8"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.8-1.8"/></svg>
+        </button>
+        <button class="user-chip" id="userBtn" type="button" title="账号与 API 设置">
+          <span class="avatar" id="userAvatar">管</span>
+          <span class="user-meta">
+            <span class="user-name" id="userName">管理员</span>
+            <span class="user-role" id="userRole">管理员</span>
+          </span>
+          <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>
+        </button>
+        <button class="btn btn-sm btn-ghost topbar-logout" id="logoutBtn" type="button">退出</button>
+      </div>
+    </header>
+
+    <main class="view" id="view" tabindex="-1">
+      <!-- 由 admin.js 渲染 -->
+    </main>
+  </div>
+</div>
+
+<!-- 弹窗容器 -->
+<div class="modal-mask hidden" id="modalMask">
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head">
+      <h2 id="modalTitle">提示</h2>
+      <button class="modal-close" id="modalClose" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+
+<!-- 轻提示容器 -->
+<div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+<script src="assets/js/api.js?v=20261227"></script>
+<script src="assets/js/admin.js?v=20261227"></script>
+<script>
+/* 登录遮罩：修复按钮 ID 与表单默认提交，确保运营后台可以正常登录 */
+(function(){
+  var A = window.PHAPI;
+  var mask = document.getElementById('loginMask');
+  if (!mask) return;
+  var form = document.getElementById('loginForm');
+  var err = document.getElementById('loginErr');
+  var submitBtn = document.getElementById('loginSubmit');
+  var demoBtn = document.getElementById('loginDemoBtn');
+  var apiInput = document.getElementById('loginApi');
+  var app = document.getElementById('app');
+
+  function enterApp() {
+    mask.style.display = 'none';
+    if (app) app.classList.remove('hidden');
+  }
+  function showErr(msg) {
+    if (!err) return;
+    err.textContent = msg || '';
+    err.classList.remove('hidden');
+  }
+  function clearErr() {
+    if (!err) return;
+    err.textContent = '';
+    err.classList.add('hidden');
+  }
+  function busy(on) {
+    if (!submitBtn) return;
+    submitBtn.disabled = !!on;
+    submitBtn.textContent = on ? '登录中…' : '登录运营后台';
+  }
+
+  if (apiInput && A && A.getApiBase && !apiInput.value) apiInput.value = A.getApiBase();
+
+  if (A && A.isLoggedIn && A.isLoggedIn()) { enterApp(); return; }
+  mask.style.display = 'flex';
+
+  function doLogin() {
+    if (!A) { showErr('API 模块未加载，请刷新页面重试'); return; }
+    clearErr();
+    var u = document.getElementById('loginUser').value.trim();
+    var pw = document.getElementById('loginPass').value;
+    var base = apiInput ? apiInput.value.trim() : '';
+    if (!u || !pw) { showErr('请输入管理员用户名与密码'); return; }
+    if (base && A.setApiBase) A.setApiBase(base);
+    busy(true);
+    A.login(u, pw).then(function(){
+      busy(false);
+      enterApp();
+      location.reload();
+    }).catch(function(e){
+      busy(false);
+      showErr('登录失败：' + ((e && e.message) || '请检查 API 地址与账号密码'));
+    });
+  }
+
+  if (form) {
+    form.addEventListener('submit', function(e){ e.preventDefault(); doLogin(); });
+  } else if (submitBtn) {
+    submitBtn.addEventListener('click', function(e){ e.preventDefault(); doLogin(); });
+  }
+  if (demoBtn) {
+    demoBtn.addEventListener('click', function(){
+      if (A && A.startDemo) A.startDemo('演示管理员');
+      enterApp();
+    });
+  }
+})();
+</script>
+</body>
+</html>

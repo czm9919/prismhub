@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>服务状态 - PrismHub</title><meta name="description" content="PrismHub 服务状态：Cloud 服务、插件源与镜像构建状态，公开透明">
+<link rel="icon" href="favicon.ico" type="image/x-icon">
+<link rel="stylesheet" href="assets/css/style.css"></head><body>
+<header class="nav"><div class="nav-inner">
+  <a class="logo" href="index.html"><img class="logo-mark" src="assets/img/prismhub-mark.png" alt="PrismHub">PrismHub</a>
+  <nav class="nav-links"><a href="product.html">产品</a><a href="market.html">插件市场</a><a href="pricing.html">定价</a><a href="docs.html">文档</a><a href="status.html" class="active">状态</a><a href="changelog.html">更新日志</a><a href="download.html">下载</a></nav>
+  <div class="nav-actions"><a href="docs.html" class="btn btn-ghost btn-sm">快速开始</a><a href="index.html#sandbox" class="btn btn-primary btn-sm">在线体验</a></div>
+</div></header>
+<main>
+<section class="block"><div class="container">
+  <div class="sec-head"><div class="eyebrow">STATUS</div><h1>服务状态</h1><p>授权中心与官网静态站点实时探测，其余项目为演示样例。</p></div>
+  <div class="status-banner" id="statusBanner">
+    <div class="status-banner-main"><span class="dot ok" id="statusDot"></span><strong id="statusHeadline">全部系统正常</strong></div>
+    <div class="status-banner-meta" id="statusMeta">最后更新：2026-12-22 09:30 (UTC+8) · 每 60 秒自动刷新</div>
+  </div>
+</div></section>
+
+<section class="block tint"><div class="container">
+  <div class="sec-head"><div class="eyebrow">SERVICES</div><h2>各项服务</h2><p>带「演示」标记的行仅用于展示样式，尚未接入实际服务。</p></div>
+  <div class="svc-table">
+    <div class="svc-row svc-head"><span>服务</span><span>状态</span><span>响应时间</span><span>今日可用率</span></div>
+    <div class="svc-row"><span class="svc-name">Cloud API</span><span class="with-dot"><span class="dot ok"></span>正常<span class="badge-tag info" style="margin-left:6px">演示</span></span><span class="mono">128 ms</span><span class="mono">99.98%</span></div>
+    <div class="svc-row"><span class="svc-name">官网静态站点</span><span class="with-dot"><span class="dot ok" id="svcWebDot"></span><span id="svcWebText">正常</span></span><span class="mono" id="svcWebLatency">—</span><span class="mono" id="svcWebUptime">实时</span></div>
+    <div class="svc-row"><span class="svc-name">授权中心</span><span class="with-dot"><span class="dot ok" id="svcAuthDot"></span><span id="svcAuthText">正常</span></span><span class="mono" id="svcAuthLatency">96 ms</span><span class="mono" id="svcAuthUptime">100.00%</span></div>
+    <div class="svc-row"><span class="svc-name">插件市场</span><span class="with-dot"><span class="dot ok"></span>正常<span class="badge-tag info" style="margin-left:6px">演示</span></span><span class="mono">183 ms</span><span class="mono">99.95%</span></div>
+    <div class="svc-row"><span class="svc-name">插件签名源</span><span class="with-dot"><span class="dot ok"></span>正常<span class="badge-tag info" style="margin-left:6px">演示</span></span><span class="mono">142 ms</span><span class="mono">99.97%</span></div>
+    <div class="svc-row"><span class="svc-name">镜像构建</span><span class="with-dot"><span class="dot ok"></span>正常<span class="badge-tag info" style="margin-left:6px">演示</span></span><span class="mono">2m 14s</span><span class="mono">100.00%</span></div>
+    <div class="svc-row"><span class="svc-name">文档站</span><span class="with-dot"><span class="dot ok"></span>正常<span class="badge-tag info" style="margin-left:6px">演示</span></span><span class="mono">74 ms</span><span class="mono">100.00%</span></div>
+  </div>
+  <p style="color:var(--muted);font-size:13px;margin-top:18px">状态点支持「正常 / 降级 / 维护」三种形态；仅「官网静态站点」与「授权中心」为实时探测，其余为演示数据。</p>
+</div></section>
+
+<section class="block"><div class="container">
+  <div class="sec-head"><div class="eyebrow">BUILD</div><h2>版本信息</h2><p>当前对外发布的稳定版本与构建产物。</p></div>
+  <div class="status-row">
+    <div class="status-item"><span class="dot ok"></span><span class="name">当前版本</span><span class="val">v1.0.0+hc79</span></div>
+    <div class="status-item"><span class="dot ok"></span><span class="name">核心许可</span><span class="val">AGPL-3.0</span></div>
+    <div class="status-item"><span class="dot ok"></span><span class="name">镜像标签</span><span class="val">latest</span></div>
+    <div class="status-item"><span class="dot ok"></span><span class="name">最近构建</span><span class="val">success · 2026-12-21</span></div>
+  </div>
+  <div class="code" style="margin-top:24px">docker pull prismhub/gateway:latest
+GET /api/status   →   网关状态接口
+GET /status       →   Cloud 状态接口（真实部署时接入）</div>
+</div></section>
+
+<section class="block tint"><div class="container">
+  <div class="sec-head"><div class="eyebrow">HISTORY</div><h2>历史事件</h2><p>过去 30 天内的状态记录，按时间从新到旧。</p></div>
+  <div class="event-list">
+    <div class="event"><span class="event-date">2026-12-18 14:22</span><span class="badge-tag free">已恢复</span><span class="event-text">插件签名源短时抖动，签名包拉取延迟约 6 分钟，已自动恢复。</span></div>
+    <div class="event"><span class="event-date">2026-12-11 03:10</span><span class="badge-tag info">已完成</span><span class="event-text">镜像构建队列积压，扩容构建节点后恢复正常，未影响已发布镜像。</span></div>
+    <div class="event"><span class="event-date">2026-12-03 01:00</span><span class="badge-tag info">计划维护</span><span class="event-text">文档站计划内维护，已提前公告并完成，期间 API 与插件服务不受影响。</span></div>
+    <div class="event"><span class="event-date">2026-11-27 20:45</span><span class="badge-tag free">无感切换</span><span class="event-text">Cloud API 灰度发布完成，请求成功率保持稳定。</span></div>
+  </div>
+</div></section>
+
+<section class="block"><div class="container">
+  <div class="card">
+    <h3 style="margin-top:0">关于本页数据</h3>
+    <p>「官网静态站点」由本页加载耗时直接得出，「授权中心」每 60 秒实时探测 <span class="mono">/api/health</span> 并校验接口返回的 <span class="mono">status=ok</span>；探测失败时保留演示数据并在顶部横幅提示。带「演示」标记的行仅用于展示状态页的样式与信息结构，尚未接入实际服务。未来接入 Cloud API 后可替换为 <span class="mono">/status</span> 实时数据。</p>
+  </div>
+</div></section>
+</main>
+<footer><div class="container">
+  <div class="footer-grid"><div><div class="logo" style="margin-bottom:12px">PrismHub</div><p>自研 AI 模型网关。一个请求，多条路径。</p></div>
+  <div><h4>产品</h4><a href="product.html">核心能力</a><a href="download.html">下载部署</a><a href="pricing.html">定价</a></div>
+  <div><h4>资源</h4><a href="docs.html">快速开始</a><a href="docs.html">API 参考</a><a href="docs.html">插件开发</a><a href="status.html">服务状态</a><a href="changelog.html">更新日志</a></div>
+  <div><h4>生态</h4><a href="market.html">插件市场</a><a href="changelog.html">更新日志</a><a href="index.html#sandbox">在线体验</a></div></div>
+  <div class="footer-bottom"><span>© 2026 PrismHub · AGPL-3.0</span><span>基于 New API / One API 开源项目演进 · 保留上游归属</span></div>
+</div></footer>
+<script src="assets/js/main.js?v=20261227"></script><script src="assets/js/status.js?v=20261227"></script></body></html>

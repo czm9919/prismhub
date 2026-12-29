@@ -1,0 +1,80 @@
+# syntax=docker/dockerfile:1
+# =============================================================================
+# PrismHub 授权中心（authcenter）多阶段构建
+# -----------------------------------------------------------------------------
+# 构建上下文：prismhub 根目录（docker-compose.yml 中 context: ..，
+#            Dockerfile 路径 deploy/Dockerfile.authcenter）
+# 重要：authorization-center/go.mod 通过
+#         replace github.com/prismhub/license => ../license/go
+#       引用本地模块，因此构建阶段必须同时拷贝 license/go 与 authorization-center，
+#       并保持二者在 /src 下的相对位置不变。
+# =============================================================================
+
+# ---------- 第一阶段：编译 ----------
+FROM golang:1.26-alpine AS build
+
+# 依赖：Go 标准库 + 本地 replace（license/go）+ 已 vendor 的 golang.org/x/crypto/argon2
+#   GOPROXY=off         关闭模块代理，离线构建（依赖全部来自 vendor/）
+#   GOFLAGS=-mod=vendor 强制走 vendor 目录，不访问网络
+#   CGO_ENABLED=0       静态编译，运行阶段无需 libc
+#   GOTOOLCHAIN=local   禁止 Go 自动下载其他工具链版本
+# 注意：go.mod 的 go 指令为 1.26.0（x/crypto v0.62 要求），
+#       构建镜像必须 >= go1.26，否则 GOTOOLCHAIN=local 直接报错。
+ENV CGO_ENABLED=0 \
+    GOPROXY=off \
+    GOFLAGS=-mod=vendor \
+    GOTOOLCHAIN=local
+
+WORKDIR /src
+
+# 先拷贝被 replace 的本地 License 模块（保持 ../license/go 的相对位置）
+COPY license/go ./license/go
+# 再拷贝授权中心源码（go.mod / main.go / server.go / auth.go / store.go / cors.go 等）
+COPY authorization-center ./authorization-center
+
+WORKDIR /src/authorization-center
+
+# 编译 Linux 可执行文件到 /out/authcenter
+#   -trimpath        去掉本机/构建目录路径
+#   -ldflags -s -w   去掉符号表与调试信息，减小镜像体积
+RUN go build -trimpath -ldflags="-s -w" -o /out/authcenter .
+
+# ---------- 第二阶段：运行 ----------
+FROM alpine:3.19
+
+# ca-certificates + tzdata：时区与后续调用外部 HTTPS 接口时需要
+# 内置 busybox wget 用于 HEALTHCHECK，无需额外安装
+RUN apk add --no-cache ca-certificates tzdata \
+    && addgroup -S prismhub \
+    && adduser -S -G prismhub -h /app -s /sbin/nologin prismhub
+
+WORKDIR /app
+
+# 仅拷贝编译产物，镜像中不包含 Go 工具链与源码
+COPY --from=build /out/authcenter /app/authcenter
+
+# 随包商业插件（已签名的 zip）：镜像内只读目录，启动时由 -seed-plugins 幂等上架。
+# 为什么打进镜像而不是挂卷：插件是产品交付物，版本必须跟镜像一致，
+# 不能让运维手工往生产卷里丢文件；运营临时上架仍走 POST /api/admin/plugins/publish。
+COPY dist-plugins /opt/prismhub/dist-plugins
+
+# /data 为持久化目录：
+#   /data/authcenter.json  业务数据（SKU、License、订单、账号、审计）+ SessionSecret
+#   /data/priv.key         Ed25519 签名私钥（首次启动自动生成，0600）
+#   /data/pub.key          对应的公钥（可分发給网关离线验签）
+#   /data/packages/        插件 zip 与 .sig 落盘目录（随卷持久化）
+# 以非 root 用户 prismhub 运行，先把 /data 与 /app 的所有权交给它
+RUN mkdir -p /data && chown -R prismhub:prismhub /data /app /opt/prismhub
+
+USER prismhub
+
+EXPOSE 8080
+VOLUME /data
+
+# 健康检查：授权中心自带的 GET /api/health
+HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=5 \
+    CMD wget -q -O /dev/null http://127.0.0.1:8080/api/health || exit 1
+
+# 默认启动参数：监听 8080；数据与私钥都落在 /data 卷内（-kid 默认 k1，地址由 -addr 指定）；
+# -seed-plugins 指向镜像内随包插件目录，启动即上架（幂等，重启不会重复入库）。
+CMD ["/app/authcenter", "-addr", ":8080", "-store", "/data/authcenter.json", "-key", "/data/priv.key", "-seed-plugins", "/opt/prismhub/dist-plugins"]

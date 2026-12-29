@@ -1,0 +1,34 @@
+# =============================================================================
+# PrismHub 生产环境覆盖层（需与 docker-compose.yml 叠加使用）
+# -----------------------------------------------------------------------------
+# 用法：
+#   cd prismhub/deploy
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# 相对基础编排的加固：
+#   - 移除 authcenter 的 18080 直连调试端口，只留 web(18088) 统一入口反代 /api/ 与 /public-key；
+#     （!reset 需 Docker Compose v2.24+，当前服务器 v5.8.0 已支持）
+#   - 禁止容器提权 no-new-privileges，并限制 JSON 日志单文件大小与保留份数；
+#   - 数据卷、健康检查、初始管理员环境变量均沿用 docker-compose.yml。
+# =============================================================================
+name: prismhub
+
+services:
+  authcenter:
+    ports: !reset []
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  web:
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

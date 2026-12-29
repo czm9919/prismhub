@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>控制台 · PrismHub</title>
+<meta name="description" content="PrismHub 用户控制台 - 一个请求，多条路径。">
+<link rel="icon" href="assets/img/prismhub-logo-64.png" type="image/png">
+<link rel="stylesheet" href="assets/css/console.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- 侧边栏 -->
+  <aside class="sidebar" id="sidebar">
+    <div class="side-brand">
+      <img class="side-mark" src="assets/img/prismhub-logo-64.png" alt="PrismHub">
+      <div class="side-brand-text">
+        <span class="side-name">PrismHub</span>
+        <span class="side-tagline">一个请求，多条路径</span>
+      </div>
+    </div>
+    <nav class="side-nav" id="sideNav" aria-label="主导航">
+      <a class="side-item" href="#/dashboard" data-route="dashboard">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span>仪表盘</span>
+      </a>
+      <a class="side-item" href="#/licenses" data-route="licenses">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg>
+        <span>License 管理</span>
+      </a>
+      <a class="side-item" href="#/nodes" data-route="nodes">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01"/></svg>
+        <span>节点管理</span>
+      </a>
+      <a class="side-item" href="#/plugins" data-route="plugins">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3v4M14 3v4M8 7h8v5a4 4 0 0 1-8 0z"/><path d="M12 16v5"/></svg>
+        <span>插件管理</span>
+      </a>
+      <a class="side-item" href="#/orders" data-route="orders">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16l-3-2-4 2-4-2-3 2z"/><path d="M9 9h6M9 13h4"/></svg>
+        <span>订单与支付</span>
+      </a>
+      <a class="side-item" href="#/team" data-route="team">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 5a3 3 0 0 1 0 6M18 14c1.8.8 3 2.5 3 4.5"/></svg>
+        <span>团队与权限</span>
+      </a>
+      <a class="side-item" href="#/notifications" data-route="notifications">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+        <span>通知设置</span>
+      </a>
+      <a class="side-item" href="#/settings" data-route="settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>
+        <span>系统设置</span>
+      </a>
+    </nav>
+    <div class="side-foot">
+      <span class="side-version">v1.0.0 · 控制台演示</span>
+    </div>
+  </aside>
+
+  <!-- 主区 -->
+  <div class="main-wrap">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="menu-toggle" id="menuToggle" type="button" aria-label="展开菜单">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <div class="page-heading">
+          <span class="page-crumb">控制台</span>
+          <span class="crumb-sep">/</span>
+          <h1 class="page-title" id="pageTitle">仪表盘</h1>
+          <span class="badge warn" id="connBadge" style="margin-left:auto">演示模式</span>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span class="env-tag" id="envTag">演示环境</span>
+        <button class="icon-btn bell-btn" id="bellBtn" type="button" aria-label="通知">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+          <span class="bell-dot"></span>
+        </button>
+        <button class="user-chip" id="userBtn" type="button">
+          <span class="avatar" id="userAvatar">PH</span>
+          <span class="user-meta">
+            <span class="user-name" id="userName">演示用户</span>
+            <span class="user-role" id="userRole">管理员</span>
+          </span>
+          <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="view" id="view" tabindex="-1">
+      <!-- 由 console.js 渲染 -->
+    </main>
+
+<div id="loginMask" class="login-mask">
+  <div class="login-card">
+    <div class="logo" style="justify-content:center;margin-bottom:8px"><img class="logo-mark" src="assets/img/prismhub-logo-64.png" alt="PrismHub"> PrismHub</div>
+    <p style="color:var(--muted);font-size:13px;text-align:center;margin:0 0 22px">用户控制台 · 请登录授权中心</p>
+    <label>用户名</label><input id="loginUser" placeholder="请输入用户名" autocomplete="username">
+    <label style="margin-top:12px">密码</label><input id="loginPass" type="password" placeholder="请输入密码" autocomplete="current-password">
+    <label style="margin-top:12px">API 地址</label><input id="loginApi" placeholder="留空则使用当前站点地址">
+    <div id="loginErr" style="color:#f87171;font-size:12px;margin-top:10px;min-height:16px"></div>
+    <button class="btn btn-primary" id="loginBtn" style="width:100%;margin-top:8px">登录</button>
+    <button class="btn btn-ghost" id="demoBtn" style="width:100%;margin-top:8px">跳过，使用演示数据</button>
+    <p style="color:var(--muted);font-size:11px;text-align:center;margin-top:16px">请使用授权中心账号登录；也可跳过，以演示数据浏览界面。</p>
+  </div>
+</div>
+
+  </div>
+</div>
+
+<!-- 弹窗容器 -->
+<div class="modal-mask hidden" id="modalMask">
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head">
+      <h2 id="modalTitle">提示</h2>
+      <button class="modal-close" id="modalClose" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+
+<!-- 轻提示容器 -->
+<div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+<script src="assets/js/api.js?v=20261227"></script>
+<script src="assets/js/console.js?v=20261227"></script>
+<script>
+/* 控制台登录遮罩：中性化演示凭据、按真实元素绑定、支持回车提交 */
+(function(){
+  var m=document.getElementById('loginMask'); if(!m) return;
+  var A=window.PHAPI;
+  var err=document.getElementById('loginErr');
+  var loginBtn=document.getElementById('loginBtn');
+  var demoBtn=document.getElementById('demoBtn');
+  var userInput=document.getElementById('loginUser');
+  var passInput=document.getElementById('loginPass');
+  var apiInput=document.getElementById('loginApi');
+  function hide(){ m.style.display='none'; }
+  function show(){ m.style.display='flex'; }
+  function showErr(msg){ if(err) err.textContent = msg || ''; }
+  function busy(on){ if(loginBtn){ loginBtn.disabled=!!on; loginBtn.textContent = on ? '登录中…' : '登录'; } }
+  if(apiInput && A && A.getApiBase && !apiInput.value) apiInput.value = A.getApiBase();
+  // 客户测试端可通过 ?demo=1 一键进入演示数据，无需点击登录遮罩
+  var demoQuery = /[?&]demo=1(?:&|$)/.test(location.search || '');
+  if(demoQuery && A && A.setDemoState){ A.setDemoState(true, 'demo'); hide(); }
+  else if(A && A.isLoggedIn && A.isLoggedIn()) hide(); else show();
+  function doLogin(){
+    if(!A){ showErr('API 模块未加载，请刷新页面重试'); return; }
+    showErr('');
+    var u = userInput ? userInput.value.trim() : '';
+    var p = passInput ? passInput.value : '';
+    var base = apiInput ? apiInput.value.trim() : '';
+    if(!u || !p){ showErr('请输入用户名与密码'); return; }
+    if(base && A.setApiBase) A.setApiBase(base);
+    busy(true);
+    A.login(u,p).then(function(){ busy(false); hide(); location.reload(); }).catch(function(e){
+      busy(false); showErr('登录失败：' + ((e && e.message) || '请检查地址与账号'));
+    });
+  }
+  if(loginBtn) loginBtn.addEventListener('click', doLogin);
+  if(passInput) passInput.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); doLogin(); } });
+  if(userInput) userInput.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); doLogin(); } });
+  if(demoBtn) demoBtn.addEventListener('click', function(){
+    if(A && A.setDemoState) A.setDemoState(true, 'demo');
+    hide();
+  });
+})();
+</script>
+</body>
+</html>

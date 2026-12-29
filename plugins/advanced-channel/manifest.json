@@ -1,0 +1,18 @@
+{
+  "name": "advanced-channel",
+  "display_name": "高级渠道适配器",
+  "description": "商业插件：聚合私有部署、冷门上游与自定义协议三类高级渠道的模型调用能力。",
+  "author": "PrismHub Labs",
+  "version": "1.2.1",
+  "entrypoint": "bin/advanced-channel",
+  "runtime": "process",
+  "permissions": [
+    "http_outbound",
+    "config_read",
+    "model_invoke"
+  ],
+  "required_sku": "prismhub.pro",
+  "min_core_version": "v1.0.0",
+  "dependencies": [],
+  "signature": ""
+}

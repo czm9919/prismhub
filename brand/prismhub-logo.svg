@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="PrismHub 晶格六边形商标">
+  <defs>
+    <linearGradient id="frame" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6d8cff"/>
+      <stop offset="0.55" stop-color="#4ad6e6"/>
+      <stop offset="1" stop-color="#9b6dff"/>
+    </linearGradient>
+    <linearGradient id="beamIn" gradientUnits="userSpaceOnUse" x1="126" y1="256" x2="244" y2="256">
+      <stop offset="0" stop-color="#e8edf5" stop-opacity="0.25"/>
+      <stop offset="1" stop-color="#ffffff"/>
+    </linearGradient>
+    <filter id="glow" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="9" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- 晶格外框：双层六边形 -->
+  <path d="M446 256 L351 420.5 L161 420.5 L66 256 L161 91.5 L351 91.5 Z" fill="none" stroke="url(#frame)" stroke-width="15" stroke-linejoin="round"/>
+  <path d="M404 256 L330 384.2 L182 384.2 L108 256 L182 127.8 L330 127.8 Z" fill="none" stroke="#4ad6e6" stroke-opacity="0.32" stroke-width="4" stroke-linejoin="round"/>
+
+  <!-- 晶格辐条 -->
+  <g stroke="#6d8cff" stroke-opacity="0.16" stroke-width="3">
+    <line x1="256" y1="256" x2="446" y2="256"/>
+    <line x1="256" y1="256" x2="351" y2="420.5"/>
+    <line x1="256" y1="256" x2="161" y2="420.5"/>
+    <line x1="256" y1="256" x2="66" y2="256"/>
+    <line x1="256" y1="256" x2="161" y2="91.5"/>
+    <line x1="256" y1="256" x2="351" y2="91.5"/>
+  </g>
+
+  <!-- 节点圆点 -->
+  <g fill="#4ad6e6">
+    <circle cx="446" cy="256" r="8"/><circle cx="351" cy="420.5" r="8"/>
+    <circle cx="161" cy="420.5" r="8"/><circle cx="66" cy="256" r="8"/>
+    <circle cx="161" cy="91.5" r="8"/><circle cx="351" cy="91.5" r="8"/>
+  </g>
+
+  <!-- 一束光进，三束光出：一个请求，多条路径 -->
+  <g stroke-linecap="round" fill="none">
+    <line x1="126" y1="256" x2="244" y2="256" stroke="url(#beamIn)" stroke-width="13"/>
+    <line x1="256" y1="256" x2="388" y2="180" stroke="#6d8cff" stroke-width="12"/>
+    <line x1="256" y1="256" x2="402" y2="256" stroke="#4ad6e6" stroke-width="12"/>
+    <line x1="256" y1="256" x2="388" y2="332" stroke="#9b6dff" stroke-width="12"/>
+  </g>
+  <circle cx="250" cy="256" r="16" fill="#4ad6e6" filter="url(#glow)"/>
+</svg>

@@ -1,0 +1,32 @@
+[
+  {
+    "name": "price-sync",
+    "version": "1.3.0",
+    "display_name": "价格同步",
+    "description": "免费插件：定时从上游渠道同步模型价格，写入网关价格表。",
+    "author": "PrismHub 社区",
+    "entrypoint": "bin/price-sync",
+    "runtime": "process",
+    "permissions": ["config_read", "http_outbound", "metrics_write", "log_write"],
+    "required_sku": "",
+    "min_core_version": "v1.0.0",
+    "dependencies": [],
+    "signature": ""
+  },
+  {
+    "name": "guard-audit",
+    "version": "2.1.4",
+    "display_name": "守卫审计",
+    "description": "商业插件：在请求/响应钩子上做内容审计与留存，需专业版 SKU。",
+    "author": "PrismHub Labs",
+    "entrypoint": "bin/guard-audit",
+    "runtime": "process",
+    "permissions": ["config_read", "config_write", "hook.request", "hook.response", "metrics_write", "log_write", "storage_write"],
+    "required_sku": "prismhub.pro",
+    "min_core_version": "v1.2.0",
+    "dependencies": [
+      { "name": "price-sync", "version": "1.0.0" }
+    ],
+    "signature": ""
+  }
+]

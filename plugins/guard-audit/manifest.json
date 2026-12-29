@@ -1,0 +1,19 @@
+{
+  "name": "guard-audit",
+  "display_name": "风控与内容审计",
+  "description": "商业插件：在请求与响应钩子上做敏感词检测、风险分级与审计建议。",
+  "author": "PrismHub Labs",
+  "version": "1.1.4",
+  "entrypoint": "bin/guard-audit",
+  "runtime": "process",
+  "permissions": [
+    "hook.request",
+    "hook.response",
+    "log_write",
+    "metrics_write"
+  ],
+  "required_sku": "prismhub.pro",
+  "min_core_version": "v1.0.0",
+  "dependencies": [],
+  "signature": ""
+}

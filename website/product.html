@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>产品 - PrismHub</title><meta name="description" content="PrismHub 产品架构与核心能力">
+<link rel="icon" href="favicon.ico" type="image/x-icon">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<header class="nav"><div class="nav-inner">
+  <a class="logo" href="index.html"><img class="logo-mark" src="assets/img/prismhub-mark.png" alt="PrismHub">PrismHub</a>
+  <nav class="nav-links"><a href="product.html" class="active">产品</a><a href="market.html">插件市场</a><a href="pricing.html">定价</a><a href="docs.html">文档</a><a href="status.html">状态</a><a href="changelog.html">更新日志</a><a href="download.html">下载</a></nav>
+  <div class="nav-actions"><a href="docs.html" class="btn btn-ghost btn-sm">快速开始</a><a href="download.html" class="btn btn-primary btn-sm">立即部署</a></div>
+</div></header>
+<main>
+<section class="block"><div class="container">
+  <div class="sec-head"><div class="eyebrow">PRODUCT</div><h1>产品架构</h1><p>点击图中节点查看说明。本地网关和云端通过签名通道联动；云端挂了，网关继续跑。</p></div>
+  <div class="arch">
+    <svg viewBox="0 0 880 380" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="PrismHub 架构图">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#9aa6b8" stroke-width="1.4"/></marker></defs>
+      <rect x="20" y="20" width="840" height="340" rx="16" fill="rgba(109,140,255,.04)" stroke="#2a3342"/>
+      <text x="40" y="46" fill="#9aa6b8" font-size="12">本地 · 你的服务器</text>
+      <g class="node" data-node="gateway"><rect x="40" y="70" width="180" height="64" rx="10" fill="#1d2431" stroke="#2a3342"/><text x="130" y="96" fill="#e8edf5" font-size="14" text-anchor="middle">网关核心</text><text x="130" y="116" fill="#9aa6b8" font-size="11" text-anchor="middle">鉴权 · 路由 · 计费</text></g>
+      <g class="node" data-node="router"><rect x="250" y="70" width="180" height="64" rx="10" fill="#1d2431" stroke="#2a3342"/><text x="340" y="96" fill="#e8edf5" font-size="14" text-anchor="middle">路由引擎</text><text x="340" y="116" fill="#9aa6b8" font-size="11" text-anchor="middle">延迟 · 成本 · 可用性</text></g>
+      <g class="node" data-node="billing"><rect x="460" y="70" width="180" height="64" rx="10" fill="#1d2431" stroke="#2a3342"/><text x="550" y="96" fill="#e8edf5" font-size="14" text-anchor="middle">计费引擎</text><text x="550" y="116" fill="#9aa6b8" font-size="11" text-anchor="middle">倍率 · 用量 · 账单</text></g>
+      <g class="node" data-node="plugin"><rect x="670" y="70" width="170" height="64" rx="10" fill="#1d2431" stroke="#2a3342"/><text x="755" y="96" fill="#e8edf5" font-size="14" text-anchor="middle">插件运行时</text><text x="755" y="116" fill="#9aa6b8" font-size="11" text-anchor="middle">独立进程 · 验签</text></g>
+      <path d="M220 102H250" stroke="#9aa6b8" stroke-width="1.5" marker-end="url(#ar)"/>
+      <path d="M430 102H460" stroke="#9aa6b8" stroke-width="1.5" marker-end="url(#ar)"/>
+      <path d="M640 102H670" stroke="#9aa6b8" stroke-width="1.5" marker-end="url(#ar)"/>
+      <g class="node" data-node="node"><rect x="250" y="210" width="180" height="64" rx="10" fill="#1d2431" stroke="#2a3342"/><text x="340" y="236" fill="#e8edf5" font-size="14" text-anchor="middle">节点实例</text><text x="340" y="256" fill="#9aa6b8" font-size="11" text-anchor="middle">断网可用 · 自动补同步</text></g>
+      <g class="node" data-node="cloud"><rect x="520" y="210" width="220" height="64" rx="10" fill="rgba(109,140,255,.14)" stroke="#6d8cff"/><text x="630" y="236" fill="#e8edf5" font-size="14" text-anchor="middle">PrismHub Cloud</text><text x="630" y="256" fill="#9aa6b8" font-size="11" text-anchor="middle">授权 · 配置 · 市场 · 监控</text></g>
+      <path d="M340 134V210" stroke="#6d8cff" stroke-width="1.6" marker-end="url(#ar)"/>
+      <path d="M630 210V134" stroke="#4ad6e6" stroke-width="1.6" marker-end="url(#ar)"/>
+      <text x="352" y="176" fill="#6d8cff" font-size="11">上报</text>
+      <text x="640" y="176" fill="#4ad6e6" font-size="11">策略下发</text>
+      <text x="40" y="330" fill="#9aa6b8" font-size="11">云端只发策略和签名包，不接触渠道密钥与模型 Key</text>
+    </svg>
+    <div class="arch-detail" id="arch-detail">点击上方节点查看说明。</div>
+  </div>
+</div></section>
+
+<section class="block tint"><div class="container">
+  <div class="sec-head"><div class="eyebrow">DESIGN</div><h2>设计原则</h2><p>不做大而全的套壳，做边界清晰、可独立演进的网关。</p></div>
+  <div class="grid grid-3">
+    <div class="card"><h3>本地优先</h3><p>业务数据留在你的服务器。云端是可选增强，不是依赖。断网不影响网关运行。</p></div>
+    <div class="card"><h3>插件隔离</h3><p>商业插件独立进程运行，验签后加载，不链接核心代码，法务边界干净。</p></div>
+    <div class="card"><h3>协议稳定</h3><p>OpenAI 兼容接口保持不变，内部模块可替换，迁移成本可控。</p></div>
+    <div class="card"><h3>合规透明</h3><p>AGPL 许可与上游归属完整保留。自研部分和上游边界写清楚，不含糊。</p></div>
+    <div class="card"><h3>云-端签名</h3><p>所有云端下发内容签名验签，配置端到端加密，遥测默认关闭。</p></div>
+    <div class="card"><h3>渐进替换</h3><p>核心模块逐块自研替换，每次替换都有测试和边界，不做大爆炸重写。</p></div>
+  </div>
+</div></section>
+
+<section class="block"><div class="container">
+  <div class="sec-head"><div class="eyebrow">ROADMAP</div><h2>自研路线</h2><p>从品牌边界到云-端联动，每一步都可验证。</p></div>
+  <div class="step-list">
+    <div class="step"><h3>P0 · 品牌与许可边界</h3><p>PrismHub 品牌、AGPL 核心、插件商业许可、License v1 与 Ed25519 签名。已完成。</p></div>
+    <div class="step"><h3>P1 · 用户端</h3><p>统一账号、节点管理、License 自助、插件市场与签名分发。</p></div>
+    <div class="step"><h3>P2 · 云-端联动</h3><p>配置同步、价格表下发、渠道健康众包、灰度发布、配置漂移检测。</p></div>
+    <div class="step"><h3>P3 · 运维与审计</h3><p>远程会话、健康监控、告警、遥测（默认关闭）、全量审计。</p></div>
+    <div class="step"><h3>P4 · 企业版</h3><p>私有化 Cloud、SSO、子账号、白标、SLA。</p></div>
+  </div>
+</div></section>
+</main>
+<footer><div class="container">
+  <div class="footer-grid"><div><div class="logo" style="margin-bottom:12px">PrismHub</div><p>自研 AI 模型网关。一个请求，多条路径。</p></div>
+  <div><h4>产品</h4><a href="product.html">核心能力</a><a href="download.html">下载部署</a><a href="pricing.html">定价</a></div>
+  <div><h4>资源</h4><a href="docs.html">快速开始</a><a href="docs.html">API 参考</a><a href="docs.html">插件开发</a><a href="status.html">服务状态</a><a href="changelog.html">更新日志</a></div>
+  <div><h4>生态</h4><a href="market.html">插件市场</a><a href="changelog.html">更新日志</a><a href="index.html#sandbox">在线体验</a></div></div>
+  <div class="footer-bottom"><span>© 2026 PrismHub · AGPL-3.0</span><span>基于 New API / One API 开源项目演进 · 保留上游归属</span></div>
+</div></footer>
+<script src="assets/js/main.js?v=20261227"></script>
+</body></html>
