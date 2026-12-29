@@ -118,7 +118,7 @@ go test -run TestLiveBridgeE2E -v -count=1
 
 - 控制台与后台是**纯前端 + 真实接口**：后端未提供的列表（如真实订单）会显示空态或演示数据，界面上有明确标注。
 - `deploy/` 的 Compose 面向单机；多副本与高可用未包含在内。
-- 插件的「21 域迁移」尚未全部收口，部分域仍按路由静态导入。
+- 插件体系当前是**随包 3 个商业插件**（`advanced-channel` / `guard-audit` / `enterprise-sso`，见 `plugins/README.md`），走「授权中心签发 → gateway-cloud 下载验签 → plugin-host 独立进程加载」这条链路。插件市场里没有第三方上架流程，新增插件需按 `plugin-sdk` 的 manifest v2 自行打包并发布。
 
 ## 许可
 

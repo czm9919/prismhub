@@ -213,7 +213,39 @@ if rel.get("url"):
 else:
     bad("清单未返回 advanced-channel 下载地址：%s" % json.dumps(rel, ensure_ascii=False)[:200])
 
-print("== 6. 撤销后立即失效 ==")
+print("== 6. 远程会话（scope 与协议文档一致 + 最小权限收窄）==")
+# 文档 docs/REMOTE-SESSION.md §4 规定四个只读 scope；云端早期只认 read_log/diagnose，
+# 与网关侧 AllowedScopes（log_read/diagnostics_run）命名不一致，联调必挂。
+code, raw, _ = call("POST", "/api/cloud/remote/session",
+                    {"scope": "log_read", "requested_by": "e2e"}, token=admin_tok)
+sess = data_of((code, raw, {}))
+must(code == 200 and sess.get("code") and sess.get("scope") == "log_read",
+     "规范 scope log_read 建会话（授权码 %s）" % sess.get("code"))
+
+code, raw, _ = call("POST", "/api/cloud/remote/session",
+                    {"scope": "diagnose", "requested_by": "e2e"}, token=admin_tok)
+must(code == 200 and data_of((code, raw, {})).get("scope") == "diagnostics_run",
+     "旧别名 diagnose 归一化为 diagnostics_run")
+
+for badScope in ("write_config", "install_plugin", "read_secret", "shell_exec"):
+    code, raw, _ = call("POST", "/api/cloud/remote/session",
+                        {"scope": badScope, "requested_by": "e2e"}, token=admin_tok)
+    must(code == 400, "越权 scope %s 被拒 -> %d（期望 400）" % (badScope, code))
+
+# 用户凭授权码确认后会话才 active；未确认前不可用。
+rcode = sess.get("code")
+code, raw, _ = call("GET", "/api/cloud/remote/session/" + str(rcode))
+must(code == 200 and data_of((code, raw, {})).get("status") == "pending",
+     "未确认前会话状态为 pending")
+code, raw, _ = call("POST", "/api/cloud/remote/confirm", {"code": rcode})
+must(code == 200 and data_of((code, raw, {})).get("status") == "active",
+     "用户凭码确认后会话转 active")
+code, raw, _ = call("POST", "/api/cloud/remote/revoke",
+                    {"code": rcode, "reason": "e2e 收尾"}, token=admin_tok)
+must(code == 200 and data_of((code, raw, {})).get("status") == "revoked",
+     "中断后会话立即 revoked")
+
+print("== 7. 撤销授权后立即失效 ==")
 code, raw, _ = call("POST", "/api/admin/licenses/revoke",
                     {"lic_id": lic.get("lic_id"), "reason": "e2e container"}, token=admin_tok)
 must(code == 200, "管理员撤销授权 -> %d" % code)

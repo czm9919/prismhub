@@ -327,12 +327,13 @@ func TestCloudRemoteSessionLifecycle(t *testing.T) {
 		t.Fatalf("非法 scope 应被拒，实际：%v", badScope)
 	}
 
+	// scope 以 docs/REMOTE-SESSION.md §4 的规范名落库：传入旧名 read_log 会被归一化为 log_read。
 	created := dataOf(t, e.do("POST", "/api/cloud/remote/session", map[string]any{
 		"scope": "read_log", "requested_by": "support-ticket-88",
 	}))
 	code, _ := created["code"].(string)
-	if len(code) != 8 || created["status"] != "pending" || created["scope"] != "read_log" {
-		t.Fatalf("生成授权码异常：%v", created)
+	if len(code) != 8 || created["status"] != "pending" || created["scope"] != "log_read" {
+		t.Fatalf("生成授权码异常（scope 应归一化为 log_read）：%v", created)
 	}
 	path := "/api/cloud/remote/session/" + code
 	st := dataOf(t, e.doToken("GET", path, nil, ""))
@@ -340,6 +341,7 @@ func TestCloudRemoteSessionLifecycle(t *testing.T) {
 		t.Fatalf("查询待确认状态异常：%v", st)
 	}
 
+	// 确认时回传旧名 read_log，归一化后应与会话里的 log_read 一致，不能被判「不一致」。
 	confirmed := dataOf(t, e.doToken("POST", "/api/cloud/remote/confirm", map[string]any{
 		"code": code, "scope": "read_log",
 	}, ""))
@@ -378,7 +380,7 @@ func TestCloudRemoteSessionLifecycle(t *testing.T) {
 // TestCloudRemoteSessionExpiry 验证 expires_at 到点自动标记 expired。
 func TestCloudRemoteSessionExpiry(t *testing.T) {
 	e := newCloudEnv(t)
-	created := dataOf(t, e.do("POST", "/api/cloud/remote/session", map[string]any{"scope": "diagnose"}))
+	created := dataOf(t, e.do("POST", "/api/cloud/remote/session", map[string]any{"scope": "diagnostics_run"}))
 	code := created["code"].(string)
 
 	e.srv.store.mu.Lock()
@@ -482,5 +484,41 @@ func TestCloudTemplateUpsertAndFingerprintConsistency(t *testing.T) {
 	noData := map[string]any{"name": "x"}
 	if st, _ := e.doCodeToken("POST", "/api/cloud/config/template", noData, adminTok); st != http.StatusBadRequest {
 		t.Fatalf("缺 data 应 400，got %d", st)
+	}
+}
+
+// TestRemoteScopeMatchesProtocol 固定远程会话 scope 集合与 docs/REMOTE-SESSION.md §4 一致。
+// 历史缺陷：云端只认 read_log / diagnose，而网关侧按文档实现 log_read / diagnostics_run，
+// 两端命名分歧会让合法 scope 在真实联调时被判非法、会话建不起来。
+func TestRemoteScopeMatchesProtocol(t *testing.T) {
+	e := newCloudEnv(t)
+
+	// 文档表格里「允许=是」的四个 scope，云端都必须接受。
+	for _, scope := range []string{"log_read", "diagnostics_run", "config_read", "metrics_read"} {
+		created := dataOf(t, e.do("POST", "/api/cloud/remote/session", map[string]any{"scope": scope}))
+		if created["scope"] != scope {
+			t.Fatalf("规范 name %q 应原样落库，实际 %v", scope, created["scope"])
+		}
+	}
+
+	// 旧名作为兼容别名接受，但落库归一化为规范名。
+	aliases := map[string]string{"read_log": "log_read", "diagnose": "diagnostics_run"}
+	for alias, canonical := range aliases {
+		created := dataOf(t, e.do("POST", "/api/cloud/remote/session", map[string]any{"scope": alias}))
+		if created["scope"] != canonical {
+			t.Fatalf("别名 %q 应归一化为 %q，实际 %v", alias, canonical, created["scope"])
+		}
+	}
+
+	// 文档表格里「允许=否」的动作必须被拒：写配置、装插件、读密钥、任意 shell。
+	for _, scope := range []string{"write_config", "install_plugin", "read_secret", "shell_exec", "*"} {
+		resp := e.do("POST", "/api/cloud/remote/session", map[string]any{"scope": scope})
+		if resp["success"] != false {
+			t.Fatalf("非法 scope %q 必须被拒，实际：%v", scope, resp)
+		}
+		msg, _ := resp["message"].(string)
+		if !strings.Contains(msg, "log_read") {
+			t.Fatalf("拒绝提示应列出合法取值，实际 %q", msg)
+		}
 	}
 }

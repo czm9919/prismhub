@@ -196,10 +196,48 @@ func randomRemoteCode(n int) string {
 	return string(b)
 }
 
-// allowedRemoteScope 校验远程会话权限范围，仅允许只读的 read_log / diagnose。
-func allowedRemoteScope(scope string) bool {
-	return scope == "read_log" || scope == "diagnose"
+// remoteScopes 为远程会话允许的权限范围，口径必须与 docs/REMOTE-SESSION.md §4 表格一致。
+// 这四个都是只读：读脱敏日志、跑只读诊断命令、看脱敏配置结构、读指标统计。
+// 写配置 / 装插件 / 改策略、读取渠道密钥 / 模型 Key / License 私钥、任意 shell
+// 与文件上传下载一律不在集合内 —— 不在白名单即拒绝。
+//
+// 历史坑：云端早期只认 read_log / diagnose，而网关侧按文档实现的是
+// log_read / diagnostics_run（见 gateway-cloud/remote.go 的 AllowedScopes），
+// 两端命名不一致会导致真实联调时合法 scope 被判非法、会话建不起来。
+// 这里以协议文档为准，并保留旧名作为兼容别名，避免已发出的客户端请求 400。
+var remoteScopes = map[string]bool{
+	"log_read":        true, // 读脱敏日志
+	"diagnostics_run": true, // 只读诊断命令（ping / config status / plugin list / health）
+	"config_read":     true, // 查看脱敏配置结构
+	"metrics_read":    true, // 读指标与用量统计
+	// 兼容别名（旧版云端用词），归一化后与上表等价。
+	"read_log": true,
+	"diagnose": true,
 }
+
+// remoteScopeAlias 把旧名归一化为协议文档里的规范名，便于审计与展示统一。
+var remoteScopeAlias = map[string]string{
+	"read_log": "log_read",
+	"diagnose": "diagnostics_run",
+}
+
+// normalizeRemoteScope 校验并归一化单个 scope；空串表示不附加约束，原样放行。
+func normalizeRemoteScope(scope string) (string, bool) {
+	v := strings.TrimSpace(scope)
+	if v == "" {
+		return "", true
+	}
+	if !remoteScopes[v] {
+		return "", false
+	}
+	if canonical, ok := remoteScopeAlias[v]; ok {
+		return canonical, true
+	}
+	return v, true
+}
+
+// remoteScopeHint 返回给用户的合法取值说明，避免提示与实际校验脱节。
+const remoteScopeHint = "scope 仅支持 log_read / diagnostics_run / config_read / metrics_read"
 
 // expireSessionIfNeeded 检查会话是否到期，到期则标记 expired 并写入会话审计（调用方持写锁）。
 func expireSessionIfNeeded(sess *RemoteSession, now int64) bool {
@@ -880,15 +918,16 @@ type cloudRemoteCreateReq struct {
 }
 
 // handleCloudRemoteCreate 处理 POST /api/cloud/remote/session（管理员）：生成 8 位一次性授权码。
-// 权限范围最小化，仅 read_log / diagnose；会话默认 30 分钟有效，状态 pending。
+// 权限范围按 docs/REMOTE-SESSION.md §4 收窄为四个只读 scope；会话默认 30 分钟有效，状态 pending。
 func (s *Server) handleCloudRemoteCreate(w http.ResponseWriter, r *http.Request) {
 	var req cloudRemoteCreateReq
 	if err := decodeJSON(r, &req); err != nil {
 		bad(w, http.StatusBadRequest, "请求体格式错误")
 		return
 	}
-	if !allowedRemoteScope(strings.TrimSpace(req.Scope)) {
-		bad(w, http.StatusBadRequest, "scope 仅支持 read_log 或 diagnose")
+	scope, ok := normalizeRemoteScope(req.Scope)
+	if !ok {
+		bad(w, http.StatusBadRequest, remoteScopeHint)
 		return
 	}
 	actor := "admin"
@@ -907,12 +946,13 @@ func (s *Server) handleCloudRemoteCreate(w http.ResponseWriter, r *http.Request)
 		code = randomRemoteCode(remoteCodeLen)
 	}
 	sess := &RemoteSession{
-		ID: "sess_" + randomHex(8), Code: code, Scope: strings.TrimSpace(req.Scope),
+		// 存的是归一化后的规范名，避免同一权限因别名不同而在审计里出现两种写法。
+		ID: "sess_" + randomHex(8), Code: code, Scope: scope,
 		Status: "pending", CreatedAt: now.Unix(),
 		ExpiresAt:   now.Add(time.Duration(cloudSessionTTL) * time.Second).Unix(),
 		RequestedBy: strings.TrimSpace(req.RequestedBy),
 		Audit: []SessionAudit{{Action: "session.request", Actor: actor,
-			Detail: "创建远程会话 scope=" + strings.TrimSpace(req.Scope), Time: now.Unix()}},
+			Detail: "创建远程会话 scope=" + scope, Time: now.Unix()}},
 	}
 	s.store.RemoteSessions[code] = sess
 	s.store.audit("cloud.remote.session_create", code, fmt.Sprintf(
@@ -947,15 +987,17 @@ func (s *Server) handleCloudRemoteConfirm(w http.ResponseWriter, r *http.Request
 		return
 	}
 	req.Code = strings.TrimSpace(req.Code)
-	req.Scope = strings.TrimSpace(req.Scope)
 	if req.Code == "" {
 		bad(w, http.StatusBadRequest, "授权码不能为空")
 		return
 	}
-	if req.Scope != "" && !allowedRemoteScope(req.Scope) {
-		bad(w, http.StatusBadRequest, "scope 仅支持 read_log 或 diagnose")
+	// 确认时同样归一化：用户回传 read_log 这类旧名要能对上会话里存的 log_read。
+	normScope, scopeOK := normalizeRemoteScope(req.Scope)
+	if !scopeOK {
+		bad(w, http.StatusBadRequest, remoteScopeHint)
 		return
 	}
+	req.Scope = normScope
 
 	now := time.Now().Unix()
 	actor := confirmRemoteActor(r)

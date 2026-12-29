@@ -229,7 +229,7 @@ s.registerCloudRoutes(mux) // 等价写法：RegisterCloudRoutes(mux, s)
 | POST | `/api/cloud/telemetry/report` | 脱敏遥测上报：仅 `optin=true` 接受；含 `key`/`password`/`token`/`secret`/`credential` 字段一律拒绝 | 匿名 + optin 前置校验 | `TELEMETRY.md` §2 |
 | POST | `/api/cloud/health/report` | 渠道健康上报（成功率/延迟/错误类型/样本数） | 匿名 | `TELEMETRY.md` §3 |
 | GET | `/api/cloud/health/aggregate` | 按 `channel` 以 `sample_count` 加权平均聚合 | 管理员 | `TELEMETRY.md` §3.2 |
-| POST | `/api/cloud/remote/session` | 生成 8 位一次性授权码（`scope` 限 `read_log`/`diagnose`，30 分钟有效） | 管理员 | `REMOTE-SESSION.md` §2/§4/§6 |
+| POST | `/api/cloud/remote/session` | 生成 8 位一次性授权码（`scope` 限 `log_read`/`diagnostics_run`/`config_read`/`metrics_read`，30 分钟有效；旧名 `read_log`/`diagnose` 作为别名自动归一化） | 管理员 | `REMOTE-SESSION.md` §2/§4/§6 |
 | POST | `/api/cloud/remote/confirm` | 用户确认会话（`pending` → `active`，一次性） | 匿名或用户 | `REMOTE-SESSION.md` §3 |
 | POST | `/api/cloud/remote/revoke` | 用户中断会话（→ `revoked`，重复调用幂等） | 匿名或用户 | `REMOTE-SESSION.md` §5 |
 | GET | `/api/cloud/remote/session/{code}` | 查询会话状态，`expires_at` 到点自动标记 `expired` | 匿名或用户 | `REMOTE-SESSION.md` §6/§7 |
@@ -268,7 +268,7 @@ curl -s -X POST $BASE/api/cloud/usage -H 'Content-Type: application/json' \
 curl -s -X POST $BASE/api/cloud/prices -H 'Content-Type: application/json' -H "Authorization: Bearer $ADMIN_TOKEN" \
   -d '{"models":{"gpt-4o":1.5,"claude-sonnet":2.0}}'
 curl -s -X POST $BASE/api/cloud/remote/session -H 'Content-Type: application/json' -H "Authorization: Bearer $ADMIN_TOKEN" \
-  -d '{"scope":"read_log","requested_by":"ticket-88"}'
+  -d '{"scope":"log_read","requested_by":"ticket-88"}'
 ```
 
 ### 六条次要通道与统一响应包（P2-13 / P1-8）
