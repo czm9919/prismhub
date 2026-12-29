@@ -40,6 +40,19 @@ fi
 
 echo "[1/4] 记录当前版本：${PREV_TAG:-未记录}"
 
+# 生产覆盖层开启了严格播种（PRISMHUB_STRICT_SEED=1）：全新数据卷 + 无管理员口令时
+# authcenter 会拒绝启动，此时健康检查必然失败、脚本只会报「未通过」并回滚，
+# 真正的病因藏在容器日志里。这里提前预检，把原因直接说清楚。
+if [ "${PRISMHUB_DEV:-0}" != "1" ] && [ -f "$DIR/docker-compose.prod.yml" ]; then
+  if [ -z "${PRISMHUB_ADMIN_PASSWORD:-}" ] && ! docker volume inspect prismhub_authdata >/dev/null 2>&1; then
+    echo "错误：即将首次部署（数据卷 prismhub_authdata 不存在），但未设置 PRISMHUB_ADMIN_PASSWORD。" >&2
+    echo "      生产编排开启了严格播种，授权中心会拒绝以仓库默认口令启动。" >&2
+    echo "      请在 $DIR/.env 填写 PRISMHUB_ADMIN_PASSWORD=<强口令> 后重试（或显式 export 该变量）。" >&2
+    notify failure "部署中止 ${TAG:-local}" "首次部署未设置 PRISMHUB_ADMIN_PASSWORD，严格播种已阻断启动"
+    exit 1
+  fi
+fi
+
 if [ "$MODE" = "auto" ]; then
   # 传了具体版本号（./deploy.sh v1.0.0）就必须走 registry 分支拉取该 tag；
   # 不能只看 docker-compose.yml 里是否写了 ghcr.io —— 该文件用本地镜像名，
@@ -86,6 +99,11 @@ for i in $(seq 1 30); do
 done
 
 echo "健康检查失败，尝试回滚..." >&2
+# 只报「健康检查未通过」会把病因藏起来（例如严格播种拒绝启动、端口占用、卷权限）。
+# 这里把最近日志直接打出来，运维不必再猜。
+echo "--- authcenter 最近日志（定位失败原因）---" >&2
+docker compose "${COMPOSE_ARGS[@]}" logs --tail=40 authcenter >&2 2>&1 || true
+REASON="$(docker compose "${COMPOSE_ARGS[@]}" logs --tail=5 authcenter 2>&1 | tr '\n' ' ' | cut -c1-200 || true)"
 if [ "$MODE" = "registry" ] && [ -n "$PREV_TAG" ] && [ "$PREV_TAG" != "local" ] && [ "$PREV_TAG" != "$TAG" ]; then
   cat > "$OVERRIDE" <<EOF
 services:
@@ -96,9 +114,9 @@ services:
 EOF
   docker compose "${COMPOSE_ARGS[@]}" up -d
   echo "已回退到 ${PREV_TAG}" >&2
-  notify failure "部署失败 ${TAG:-local}" "健康检查未通过：${HEALTH_URL}；已尝试回滚至 ${PREV_TAG}"
+  notify failure "部署失败 ${TAG:-local}" "健康检查未通过：${HEALTH_URL}；已尝试回滚至 ${PREV_TAG}；日志：${REASON}"
 else
   echo "无可用旧版本自动回退；请查看 docker compose logs 后手动恢复镜像。" >&2
-  notify failure "部署失败 ${TAG:-local}" "健康检查未通过：${HEALTH_URL}；无可用旧版本可回滚"
+  notify failure "部署失败 ${TAG:-local}" "健康检查未通过：${HEALTH_URL}；无可用旧版本可回滚；日志：${REASON}"
 fi
 exit 1

@@ -11,8 +11,8 @@ import (
 
 // Store is a minimal JSON-backed store for the authorization center skeleton.
 type Store struct {
-	mu            sync.RWMutex
-	path          string
+	mu   sync.RWMutex
+	path string
 	// strictSeed 开启后，空管理员口令不再回退到仓库默认 admin123 而是直接报错。
 	// 由 main 依据 PRISMHUB_STRICT_SEED / -strict-seed 注入，默认 false 以兼容本地骨架。
 	strictSeed    bool
