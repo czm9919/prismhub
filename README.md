@@ -57,6 +57,7 @@ docker compose -f docker-compose.prod.yml up -d
 **上线前必须做的三件事**（做不到就不要对外）：
 
 1. **改掉默认管理员口令。** 通过环境变量 `PRISMHUB_ADMIN_PASSWORD` 设定，或登录后用 `-reset-admin` 离线重置。仓库默认口令只用于本地骨架。
+   > 叠加 `docker-compose.prod.yml` 时默认开启**严格播种**（`PRISMHUB_STRICT_SEED=1`）：数据卷里还没有管理员、又没填 `PRISMHUB_ADMIN_PASSWORD` 时，容器会**直接启动失败**并在日志说明原因，而不是静默落成 `admin123`。已有管理员的库不受影响，重启照常通过。裸跑二进制想启用同样保护，加 `-strict-seed` 或 `PRISMHUB_STRICT_SEED=1`。
 2. **确认跨源策略。** 跨源默认**关闭**：不回 `Access-Control-Allow-Origin`，只允许同源访问。三站与接口同域名部署（推荐）时无需任何配置。只有控制台 / 运营后台在**独立域名**时才需要设 `PRISMHUB_CORS_ORIGINS=https://console.example.com,...`（对应启动参数 `-cors-origins`）。`*` 会被源码主动忽略，不会退回放开全网；所有响应恒带 `Vary: Origin`，避免 CDN 缓存串源。对外必须只经 HTTPS 暴露。
 3. **保护私钥与数据文件。** `priv.key` 只在授权中心，网关侧只持公钥；`authcenter.json` 含账号哈希与授权记录，需备份且不可公开。二者均已在 `.gitignore` 中排除。
 

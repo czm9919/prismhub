@@ -10,6 +10,8 @@
 #     （ports 的 !reset 标签属于 Compose 规范扩展，需 docker compose v2.24.0 及以上，
 #       对应 docker engine 24+；部署前用 `docker compose version` 核对，低于该版本会解析失败）
 #   - 禁止容器提权 no-new-privileges，并限制 JSON 日志单文件大小与保留份数；
+#   - 强制开启严格播种（PRISMHUB_STRICT_SEED=1）：未配管理员口令就直接拒绝启动，
+#     不静默回退到仓库默认 admin123；
 #   - 数据卷、健康检查、初始管理员环境变量均沿用 docker-compose.yml。
 # =============================================================================
 name: prismhub
@@ -17,6 +19,11 @@ name: prismhub
 services:
   authcenter:
     ports: !reset []
+    environment:
+      # 生产强制严格播种：数据卷里还没有管理员且未提供 PRISMHUB_ADMIN_PASSWORD 时，
+      # 容器会直接启动失败（日志会说明原因），而不是静默落下仓库默认口令 admin123。
+      # 这是有意的 fail-fast：漏配一次口令 = 管理员接口对全网公开，不能靠「记得改」来保证。
+      PRISMHUB_STRICT_SEED: "1"
     security_opt:
       - no-new-privileges:true
     logging:

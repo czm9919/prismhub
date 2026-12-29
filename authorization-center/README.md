@@ -7,6 +7,7 @@
 > [!WARNING]
 > **默认管理员仅用于本地骨架联调**：首次启动若不存在管理员，默认创建 `admin` / `admin123`。
 > 生产环境请通过环境变量 `PRISMHUB_ADMIN_USERNAME` / `PRISMHUB_ADMIN_PASSWORD` 指定初始管理员口令（Docker 部署见 `deploy/.env.example`），或在首次登录后立即修改该密码；否则任何人都可拿到管理员 token。
+> 需要**硬性防呆**时加 `-strict-seed`（或 `PRISMHUB_STRICT_SEED=1`）：此时「库里没有管理员 + 未设 `PRISMHUB_ADMIN_PASSWORD`」会让进程直接退出（退出码 1，且不写数据文件），不会静默落下默认口令。`docker-compose.prod.yml` 已默认开启。
 
 ## 快速开始
 

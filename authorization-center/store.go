@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"strings"
 	"sync"
@@ -12,6 +13,9 @@ import (
 type Store struct {
 	mu            sync.RWMutex
 	path          string
+	// strictSeed 开启后，空管理员口令不再回退到仓库默认 admin123 而是直接报错。
+	// 由 main 依据 PRISMHUB_STRICT_SEED / -strict-seed 注入，默认 false 以兼容本地骨架。
+	strictSeed    bool
 	SKUs          map[string]SKU            `json:"skus"`
 	Licenses      map[string]*LicenseRecord `json:"licenses"`
 	Orders        map[string]*Order         `json:"orders"`
@@ -112,7 +116,19 @@ type AuditEntry struct {
 	Detail string `json:"detail"`
 }
 
-func NewStore(path string) (*Store, error) {
+// defaultAdminPassword 是仓库内置的骨架默认口令，仅用于本地联调。
+const defaultAdminPassword = "admin123"
+
+// StoreOption 用于在构造 Store 时注入行为开关（不改既有调用签名）。
+type StoreOption func(*Store)
+
+// WithStrictSeed 开启严格播种：首次启动若未设置 PRISMHUB_ADMIN_PASSWORD 则构造失败，
+// 而不是静默落成 admin123。默认关闭，只影响「首次创建管理员」这一次行为。
+func WithStrictSeed(on bool) StoreOption {
+	return func(s *Store) { s.strictSeed = on }
+}
+
+func NewStore(path string, opts ...StoreOption) (*Store, error) {
 	s := &Store{
 		path:     path,
 		SKUs:     map[string]SKU{},
@@ -121,6 +137,9 @@ func NewStore(path string) (*Store, error) {
 		Plugins:  map[string]*PluginPackage{},
 		Revoked:  map[string]string{},
 		Accounts: map[string]*Account{},
+	}
+	for _, opt := range opts {
+		opt(s)
 	}
 	if b, err := os.ReadFile(path); err == nil {
 		if err := json.Unmarshal(b, s); err != nil {
@@ -193,7 +212,9 @@ func NewStore(path string) (*Store, error) {
 		dirty = true
 	}
 	if !s.hasAdmin() {
-		s.seedAdmin()
+		if err := s.seedAdmin(); err != nil {
+			return nil, err
+		}
 		dirty = true
 	}
 	if dirty {
@@ -215,7 +236,11 @@ func (s *Store) hasAdmin() bool {
 // seedAdmin 创建初始管理员并写审计：用户名/密码可通过环境变量覆盖，
 // 生产环境设置 PRISMHUB_ADMIN_PASSWORD 即可避免沿用仓库内置默认口令；
 // 未设置时保持 admin/admin123，兼容本地骨架与既有测试。
-func (s *Store) seedAdmin() {
+//
+// 开启 strictSeed（PRISMHUB_STRICT_SEED=1 或 -strict-seed）后，未设置口令直接报错退出，
+// 而不是静默落下 admin123 —— 这是线上最容易踩的坑：docker compose 里口令变量留空是
+// 常态（.env.example 就是空的），一忘配就等于把管理员口令公开写在仓库里。
+func (s *Store) seedAdmin() error {
 	username := strings.TrimSpace(os.Getenv("PRISMHUB_ADMIN_USERNAME"))
 	if username == "" {
 		username = "admin"
@@ -223,7 +248,11 @@ func (s *Store) seedAdmin() {
 	password := strings.TrimSpace(os.Getenv("PRISMHUB_ADMIN_PASSWORD"))
 	fromEnv := password != ""
 	if !fromEnv {
-		password = "admin123"
+		if s.strictSeed {
+			return errors.New("已开启严格播种（PRISMHUB_STRICT_SEED），但未设置 PRISMHUB_ADMIN_PASSWORD；" +
+				"拒绝以仓库默认口令 admin123 创建管理员")
+		}
+		password = defaultAdminPassword
 	}
 	salt := randomHex(saltBytes)
 	acct := &Account{
@@ -241,6 +270,7 @@ func (s *Store) seedAdmin() {
 	} else {
 		s.audit("account.seed_admin", acct.ID, "首次启动创建默认管理员 admin/admin123；仅骨架默认，生产必须立即修改密码")
 	}
+	return nil
 }
 
 func (s *Store) seed() {

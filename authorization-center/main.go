@@ -28,6 +28,8 @@ func main() {
 	resetAdmin := flag.String("reset-admin", "", "离线重置指定管理员账号口令后退出（不启动 HTTP 服务）；执行前必须先停止使用同一数据文件的授权中心进程")
 	corsOrigins := flag.String("cors-origins", envOr("PRISMHUB_CORS_ORIGINS", ""),
 		"允许跨源的来源白名单（逗号分隔，如 https://console.example.com）。默认为空＝仅同源可用；\"*\" 会被忽略")
+	strictSeed := flag.Bool("strict-seed", envOr("PRISMHUB_STRICT_SEED", "") == "1",
+		"首次启动若未设置 PRISMHUB_ADMIN_PASSWORD 则拒绝启动（避免线上静默落下默认口令 admin123）")
 	flag.Parse()
 
 	// 离线重置分支：只改数据文件并退出，不启动 HTTP 服务。
@@ -57,7 +59,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("密钥加载失败：%v", err)
 	}
-	st, err := NewStore(*storePath)
+	st, err := NewStore(*storePath, WithStrictSeed(*strictSeed))
 	if err != nil {
 		log.Fatalf("数据加载失败：%v", err)
 	}
