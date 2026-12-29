@@ -107,6 +107,26 @@ go test -run TestLiveBridgeE2E -v -count=1
 链路：签发 → 激活 → 心跳验签 → 插件清单验签 → 插件下载验签（SHA256）→ 解绑申请 → 管理员审批 → 旧令牌失效。
 插件版本从清单动态获取，不硬编码（硬编码会随发版失效，造成假失败）。
 
+### 上线判定：插件宿主真实进程加载
+
+上面两条证明「云端会签发、网关能下载验签」，还差最后一环：**宿主真的把商业插件作为独立进程拉起来并调用成功**。
+单元测试用的是自签包，证明不了生产链路，所以这条要用授权中心真实下发的包：
+
+```bash
+# 1) 从运行中的授权中心取一份真实包 + 签名 + 公钥（脚本会校验 SHA256 与清单一致）
+python _accept/fetch-live-plugin.py http://127.0.0.1:18088 "$PRISMHUB_ADMIN_PASSWORD" guard-audit
+
+# 2) 用产物跑宿主联调（路径与签名见上一步输出）
+cd plugin-host
+PRISMHUB_LIVE_ZIP=<上一步落盘的 guard-audit.zip> \
+PRISMHUB_LIVE_SIG='<signature>' \
+PRISMHUB_LIVE_PUBKEY='<public_key>' \
+go test -run TestLiveOfficialPlugin -v -count=1
+```
+
+通过标准：日志出现「插件已启动：`guard-audit@1.1.4`（PID …）」且「真实插件进程调用通过」——
+即验签 → 安装 → 拉起子进程 → 高风险词命中 `pass=false` → 正常内容放行全部成立。
+
 ## 安全边界（设计约束，不是待办）
 
 - **密钥不出本地**：渠道密钥与模型 Key 只存网关本地，云端只下发策略与签名包。
