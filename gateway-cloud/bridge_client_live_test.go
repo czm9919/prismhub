@@ -90,9 +90,26 @@ func TestLiveBridgeE2E(t *testing.T) {
 	if err != nil || len(items) < 2 {
 		t.Fatalf("插件清单失败：err=%v items=%+v", err, items)
 	}
+	// 版本必须从清单里取，不能硬编码：插件版本会随发布升级（曾硬编码 1.1.3，
+	// 而实际播种已是 1.1.4，导致联调以「HTTP 404 插件版本不存在」假失败）。
+	// 这样改还顺带验证了「清单下发的版本」与「下载可取的版本」一致。
+	guardVer := ""
+	for _, it := range items {
+		if it.Name == "guard-audit" {
+			guardVer = it.Version
+			break
+		}
+	}
+	if guardVer == "" {
+		t.Fatalf("清单未下发 guard-audit：items=%+v", items)
+	}
 	zipPath := filepath.Join(t.TempDir(), "guard-audit.zip")
-	if err := c.DownloadPlugin(ctx, "guard-audit", "1.1.3", zipPath); err != nil {
-		t.Fatalf("插件下载验签失败：%v", err)
+	if err := c.DownloadPlugin(ctx, "guard-audit", guardVer, zipPath); err != nil {
+		t.Fatalf("插件下载验签失败（version=%s）：%v", guardVer, err)
+	}
+	// 校验下载到的确实是清单声明的那个版本，且文件非空（验签已含 SHA256 比对）。
+	if st, err := os.Stat(zipPath); err != nil || st.Size() == 0 {
+		t.Fatalf("插件包落盘异常：err=%v", err)
 	}
 	uid, err := c.RequestUnbind(ctx, licID, "gw-e2e 联调")
 	if err != nil || uid == "" {

@@ -18,20 +18,48 @@ type requestIDKey struct{}
 type serverKey struct{}
 
 // withCORS 为全部响应附加跨域头，并让 OPTIONS 预检直接以 204 返回，不进入业务路由。
-// 开发期开放 Access-Control-Allow-Origin: *；生产环境应收窄为控制台域名白名单并仅经 HTTPS 暴露。
-func withCORS(next http.Handler) http.Handler {
+//
+// 跨源策略（生产硬要求）：默认 **不** 回 Access-Control-Allow-Origin，即只允许同源访问。
+// 需要跨源的场景（控制台独立域名、网关管理页等）通过 -cors-origins 显式白名单放开，
+// 逗号分隔，例：-cors-origins https://console.example.com,https://admin.example.com
+// 只有在白名单命中时才回显该 Origin 并按需补 Vary: Origin（避免 CDN 缓存串源）。
+// 早期版本无条件下发 "*"，等于把带凭证的接口开放给任意站点，已废弃。
+func (s *Server) withCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Access-Control-Allow-Origin", "*")
-		h.Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Request-Id, X-Install-Id, X-Machine-Id, X-Nonce, X-Timestamp, X-Device-Token")
-		h.Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		h.Set("Access-Control-Expose-Headers", "X-Request-Id, X-Kid, X-Plugin-SHA256, X-Plugin-Sig")
+		// Vary 必须始终带上 Origin：即便本次不回 CORS 头，缓存也不能复用别的源的响应。
+		h.Add("Vary", "Origin")
+		// 白名单在请求时读取，而不是构建 Handler 时快照，否则运行期注入不生效。
+		if origin := strings.TrimSpace(r.Header.Get("Origin")); origin != "" && s.corsAllows(origin) {
+			h.Set("Access-Control-Allow-Origin", origin)
+			h.Set("Access-Control-Allow-Credentials", "true")
+			h.Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Request-Id, X-Install-Id, X-Machine-Id, X-Nonce, X-Timestamp, X-Device-Token")
+			h.Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+			h.Set("Access-Control-Expose-Headers", "X-Request-Id, X-Kid, X-Plugin-SHA256, X-Plugin-Sig")
+			h.Set("Access-Control-Max-Age", "600")
+		}
 		if r.Method == http.MethodOptions {
+			// 预检一律 204：是否放行由浏览器依据上面的 ACA-* 头自行判断。
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// parseCORSOrigins 把 -cors-origins 的逗号分隔串解析成集合。
+// 空串表示不开放任何跨源（仅同源可用），这是默认值。
+func parseCORSOrigins(raw string) map[string]bool {
+	out := make(map[string]bool)
+	for _, part := range strings.Split(raw, ",") {
+		v := strings.TrimSpace(part)
+		// 拒绝 "*"：无来源限制＝把接口交给任意站点，与「白名单」语义矛盾。
+		if v == "" || v == "*" {
+			continue
+		}
+		out[strings.TrimRight(v, "/")] = true
+	}
+	return out
 }
 
 // businessCode 按 CLOUD-BRIDGE §8 将 HTTP 状态与中文提示映射为业务码。

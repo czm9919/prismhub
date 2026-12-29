@@ -57,7 +57,7 @@ docker compose -f docker-compose.prod.yml up -d
 **上线前必须做的三件事**（做不到就不要对外）：
 
 1. **改掉默认管理员口令。** 通过环境变量 `PRISMHUB_ADMIN_PASSWORD` 设定，或登录后用 `-reset-admin` 离线重置。仓库默认口令只用于本地骨架。
-2. **收窄 CORS。** `authorization-center/cors.go` 当前是 `Access-Control-Allow-Origin: *`（开发期便于跨源联调）。生产必须改为控制台域名白名单，并且只经 HTTPS 暴露。
+2. **确认跨源策略。** 跨源默认**关闭**：不回 `Access-Control-Allow-Origin`，只允许同源访问。三站与接口同域名部署（推荐）时无需任何配置。只有控制台 / 运营后台在**独立域名**时才需要设 `PRISMHUB_CORS_ORIGINS=https://console.example.com,...`（对应启动参数 `-cors-origins`）。`*` 会被源码主动忽略，不会退回放开全网；所有响应恒带 `Vary: Origin`，避免 CDN 缓存串源。对外必须只经 HTTPS 暴露。
 3. **保护私钥与数据文件。** `priv.key` 只在授权中心，网关侧只持公钥；`authcenter.json` 含账号哈希与授权记录，需备份且不可公开。二者均已在 `.gitignore` 中排除。
 
 ## 构建与测试
@@ -76,6 +76,35 @@ python ../_smoke/smoke.py
 ```
 
 冒烟脚本只用标准库、只打真实 HTTP，断言失败即非零退出，覆盖 13 个分组（健康/公钥、注册登录、管理员边界、插件播种可见性、SKU 目录、插件门控、配置模板、用量、告警、撤销、`/v1` 别名、设备通道、重启持久化）。
+
+### 上线判定：容器化端到端验收（34 项）
+
+进程态冒烟只能证明代码逻辑，证明不了「镜像 + 编排 + 反代」这一层。上线前必须跑这条：
+
+```bash
+cd deploy
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+cd .. && python _accept/smoke-compose.py http://127.0.0.1:18088 "$PRISMHUB_ADMIN_PASSWORD"
+```
+
+`通过 N 项，失败 0 项` + 末行「容器化部署验收全绿」才算可上线。它覆盖三站入口与静态回落、
+`/v1` 别名层（携凭证 200 / 无凭证 401 / 未映射 404）、管理员登录与插件就地签发、
+授权签发→激活→令牌轮换→心跳、**两处越权门控**（pro 档自报 enterprise 403、直连下载 403）、
+插件 SHA256 与清单一致、撤销后令牌立即失效。
+
+### 上线判定：Cloud Bridge 真实联调
+
+网关侧与云端跑通同一条链路（真实 HTTP，不是 mock）：
+
+```bash
+cd gateway-cloud
+PRISMHUB_LIVE_BASE=http://127.0.0.1:18088 \
+PRISMHUB_LIVE_ADMIN_PW="$PRISMHUB_ADMIN_PASSWORD" \
+go test -run TestLiveBridgeE2E -v -count=1
+```
+
+链路：签发 → 激活 → 心跳验签 → 插件清单验签 → 插件下载验签（SHA256）→ 解绑申请 → 管理员审批 → 旧令牌失效。
+插件版本从清单动态获取，不硬编码（硬编码会随发版失效，造成假失败）。
 
 ## 安全边界（设计约束，不是待办）
 

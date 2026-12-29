@@ -31,6 +31,11 @@ services:
       # 线上首次部署建议先设置 PRISMHUB_ADMIN_PASSWORD 为强口令，避免仓库内置默认口令生效。
       PRISMHUB_ADMIN_USERNAME: ${PRISMHUB_ADMIN_USERNAME:-}
       PRISMHUB_ADMIN_PASSWORD: ${PRISMHUB_ADMIN_PASSWORD:-}
+      # 跨源白名单（逗号分隔）。默认为空＝仅同源可用，即三站与接口同域名访问时无需配置。
+      # 只有控制台/后台放在**独立域名**时才需要填，例如：
+      #   PRISMHUB_CORS_ORIGINS=https://console.example.com,https://admin.example.com
+      # 注意：不接受 "*"，源码会主动忽略，不会退回「放开全网」。
+      PRISMHUB_CORS_ORIGINS: ${PRISMHUB_CORS_ORIGINS:-}
     ports:
       # 宿主机 18080 直连授权中心（避开已占用端口），便于本地调试与网关直连公钥接口；
       # 生产环境建议删除此映射，只暴露 web 的 18088（由反代统一走 HTTPS）。

@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/prismhub/license"
@@ -32,6 +33,11 @@ type Server struct {
 	secret string       // 会话 token 的 HMAC 密钥，来自 Store.SessionSecret，重启后仍有效
 	replay *ReplayGuard // 设备上行写操作防重放（CLOUD-BRIDGE §2.1）
 	login  *LoginGuard  // 登录失败节流（防在线暴力破解）
+	// corsOrigins 为允许跨源的来源白名单；默认为空＝仅同源可用。
+	// 由 SetCORSOrigins 注入（见 main.go 的 -cors-origins）。
+	// 用读写锁保护：Handler() 构建后仍可安全注入，且请求路径为只读。
+	corsMu      sync.RWMutex
+	corsOrigins map[string]bool
 }
 
 // NewServer 构造授权中心服务实例。
@@ -55,7 +61,23 @@ func NewServer(store *Store, signer *license.Signer, pub ed25519.PublicKey) *Ser
 		secret: secret,
 		replay: NewPersistentReplayGuard(replayGuardPath(store.Path())),
 		login:  NewLoginGuard(),
+		// 默认不开放任何跨源：未显式配置白名单时只允许同源访问。
+		corsOrigins: parseCORSOrigins(""),
 	}
+}
+
+// SetCORSOrigins 注入跨源白名单（逗号分隔）。空串或不含有效来源时保持「仅同源」。
+func (s *Server) SetCORSOrigins(raw string) {
+	s.corsMu.Lock()
+	s.corsOrigins = parseCORSOrigins(raw)
+	s.corsMu.Unlock()
+}
+
+// corsAllows 判断某来源是否在白名单内（请求时读取，支持运行期注入）。
+func (s *Server) corsAllows(origin string) bool {
+	s.corsMu.RLock()
+	defer s.corsMu.RUnlock()
+	return s.corsOrigins[origin]
 }
 
 // replayGuardPath 返回防重放去重表路径：与数据文件同目录，随 prismhub_authdata 卷持久化。
@@ -179,7 +201,7 @@ func (s *Server) Handler() http.Handler {
 	s.registerConsoleRoutes(mux, admin)
 
 	// /v1 协议路径非破坏性映射到既有 /api 处理器（v1_alias.go），旧路径完全保留。
-	return s.withRequestID(withCORS(s.withV1Alias(mux)))
+	return s.withRequestID(s.withCORS(s.withV1Alias(mux)))
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {

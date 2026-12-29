@@ -73,46 +73,84 @@ func itemByLicID(t *testing.T, items []map[string]any, licID string) map[string]
 	return nil
 }
 
+// TestCORSPreflightAndHeaders 固定跨源策略：默认仅同源，白名单命中才回显 Origin。
+// 早期实现无条件回 Access-Control-Allow-Origin: *，等于把带凭证的接口开放给任意站点，
+// 这是上线阻塞项，此用例用于防止回退。
 func TestCORSPreflightAndHeaders(t *testing.T) {
-	e := newTestEnv(t)
-	// 预检：任意路径统一 204，不鉴权、不进入业务路由。
-	req := httptest.NewRequest(http.MethodOptions, "/api/licenses", nil)
-	req.Header.Set("Origin", "http://localhost:5173")
-	req.Header.Set("Access-Control-Request-Method", "GET")
-	req.Header.Set("Access-Control-Request-Headers", "Authorization, Content-Type")
-	rec := httptest.NewRecorder()
-	e.h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusNoContent {
-		t.Fatalf("OPTIONS 预检应返回 204，实际 %d", rec.Code)
-	}
-	if rec.Body.Len() != 0 {
-		t.Fatalf("OPTIONS 预检不应有响应体，实际 %q", rec.Body.String())
-	}
-	checkCORS := func(where string, h http.Header) {
+	// 预检：任意路径统一 204，不鉴权、不进入业务路由（与跨源是否放开无关）。
+	preflight := func(h http.Handler, origin string) (int, http.Header, string) {
 		t.Helper()
-		if h.Get("Access-Control-Allow-Origin") != "*" {
-			t.Fatalf("%s 缺少 Access-Control-Allow-Origin: *，实际 %q", where, h.Get("Access-Control-Allow-Origin"))
+		req := httptest.NewRequest(http.MethodOptions, "/api/licenses", nil)
+		if origin != "" {
+			req.Header.Set("Origin", origin)
 		}
-		for _, want := range []string{"Content-Type", "Authorization"} {
-			if !strings.Contains(h.Get("Access-Control-Allow-Headers"), want) {
-				t.Fatalf("%s Allow-Headers 缺少 %s：%q", where, want, h.Get("Access-Control-Allow-Headers"))
-			}
-		}
-		for _, want := range []string{"GET", "POST", "OPTIONS"} {
-			if !strings.Contains(h.Get("Access-Control-Allow-Methods"), want) {
-				t.Fatalf("%s Allow-Methods 缺少 %s：%q", where, want, h.Get("Access-Control-Allow-Methods"))
-			}
-		}
+		req.Header.Set("Access-Control-Request-Method", "GET")
+		req.Header.Set("Access-Control-Request-Headers", "Authorization, Content-Type")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Code, rec.Header(), rec.Body.String()
 	}
-	checkCORS("OPTIONS", rec.Header())
+
+	// --- 默认（未配置白名单）：仅同源，绝不能出现 ACAO ---
+	e := newTestEnv(t)
+	code, hdr, body := preflight(e.h, "http://localhost:5173")
+	if code != http.StatusNoContent {
+		t.Fatalf("OPTIONS 预检应返回 204，实际 %d", code)
+	}
+	if body != "" {
+		t.Fatalf("OPTIONS 预检不应有响应体，实际 %q", body)
+	}
+	if got := hdr.Get("Access-Control-Allow-Origin"); got != "" {
+		t.Fatalf("默认不应放开跨源，却回了 Allow-Origin=%q（上线阻塞项，禁止无条件 *）", got)
+	}
+	if !strings.Contains(hdr.Get("Vary"), "Origin") {
+		t.Fatalf("默认也应带 Vary: Origin，实际 %q", hdr.Get("Vary"))
+	}
 	// 未知路径的预检同样 204，而不是 404/405。
-	unknown := httptest.NewRequest(http.MethodOptions, "/no/such/path", nil)
+	req := httptest.NewRequest(http.MethodOptions, "/no/such/path", nil)
+	req.Header.Set("Origin", "http://localhost:5173")
 	urec := httptest.NewRecorder()
-	e.h.ServeHTTP(urec, unknown)
+	e.h.ServeHTTP(urec, req)
 	if urec.Code != http.StatusNoContent {
 		t.Fatalf("未知路径 OPTIONS 预检也应 204，实际 %d", urec.Code)
 	}
-	// 实际请求（成功、鉴权失败、404）也带跨域头。
+
+	// --- 配置白名单后：命中的 Origin 回显，未命中的不回 ---
+	e.srv.SetCORSOrigins("https://console.example.com, https://admin.example.com/")
+	const allowed = "https://console.example.com"
+	const denied = "https://evil.example.com"
+
+	code, hdr, _ = preflight(e.h, allowed)
+	if code != http.StatusNoContent {
+		t.Fatalf("预检应 204，实际 %d", code)
+	}
+	if got := hdr.Get("Access-Control-Allow-Origin"); got != allowed {
+		t.Fatalf("白名单命中的 Origin 应回显 %q，实际 %q", allowed, got)
+	}
+	if hdr.Get("Access-Control-Allow-Credentials") != "true" {
+		t.Fatalf("回显 Origin 时必须带 Allow-Credentials: true，实际 %q", hdr.Get("Access-Control-Allow-Credentials"))
+	}
+	for _, want := range []string{"Content-Type", "Authorization"} {
+		if !strings.Contains(hdr.Get("Access-Control-Allow-Headers"), want) {
+			t.Fatalf("Allow-Headers 缺少 %s：%q", want, hdr.Get("Access-Control-Allow-Headers"))
+		}
+	}
+	for _, want := range []string{"GET", "POST", "OPTIONS"} {
+		if !strings.Contains(hdr.Get("Access-Control-Allow-Methods"), want) {
+			t.Fatalf("Allow-Methods 缺少 %s：%q", want, hdr.Get("Access-Control-Allow-Methods"))
+		}
+	}
+
+	// 白名单外的 Origin 必须被拒；不带 Origin 的请求不受影响。
+	if got := preflightMust(t, e.h, denied); got != "" {
+		t.Fatalf("白名单外的 Origin 不应获得 ACAO，实际 %q", got)
+	}
+	// 末尾带斜杠的配置项已规范化，命中时不带斜杠回显。
+	if got := preflightMust(t, e.h, "https://admin.example.com"); got != "https://admin.example.com" {
+		t.Fatalf("带尾斜杠的配置项应正常命中，实际 %q", got)
+	}
+
+	// --- 实际请求：受理与否看业务，跨源头只在命中白名单时出现 ---
 	cases := []struct {
 		name   string
 		path   string
@@ -129,13 +167,35 @@ func TestCORSPreflightAndHeaders(t *testing.T) {
 		if tc.token != "" {
 			req.Header.Set("Authorization", "Bearer "+tc.token)
 		}
+		req.Header.Set("Origin", allowed)
 		rec := httptest.NewRecorder()
 		e.h.ServeHTTP(rec, req)
 		if rec.Code != tc.expect {
 			t.Fatalf("%s：期望 HTTP %d，实际 %d", tc.name, tc.expect, rec.Code)
 		}
-		checkCORS(tc.name, rec.Header())
+		if got := rec.Header().Get("Access-Control-Allow-Origin"); got != allowed {
+			t.Fatalf("%s：白名单命中应回显 %q，实际 %q", tc.name, allowed, got)
+		}
 	}
+
+	// "*" 不是白名单，必须被忽略（否则等于重新放开全网）。
+	e.srv.SetCORSOrigins("*")
+	if got := preflightMust(t, e.h, allowed); got != "" {
+		t.Fatalf("cors-origins 中的 * 应被忽略，实际仍回显 %q", got)
+	}
+}
+
+// preflightMust 发一次预检并只关心回显的 Allow-Origin。
+func preflightMust(t *testing.T, h http.Handler, origin string) string {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodOptions, "/api/health", nil)
+	req.Header.Set("Origin", origin)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("预检应 204，实际 %d", rec.Code)
+	}
+	return rec.Header().Get("Access-Control-Allow-Origin")
 }
 
 func TestLicenseStatusCalculation(t *testing.T) {

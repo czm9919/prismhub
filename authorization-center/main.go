@@ -26,6 +26,8 @@ func main() {
 	storePath := flag.String("store", "authcenter.json", "JSON 数据文件路径")
 	seedPluginsDir := flag.String("seed-plugins", envOr("PRISMHUB_SEED_PLUGINS", ""), "随包插件目录（启动时幂等上架其中 *.zip；留空则不播种）")
 	resetAdmin := flag.String("reset-admin", "", "离线重置指定管理员账号口令后退出（不启动 HTTP 服务）；执行前必须先停止使用同一数据文件的授权中心进程")
+	corsOrigins := flag.String("cors-origins", envOr("PRISMHUB_CORS_ORIGINS", ""),
+		"允许跨源的来源白名单（逗号分隔，如 https://console.example.com）。默认为空＝仅同源可用；\"*\" 会被忽略")
 	flag.Parse()
 
 	// 离线重置分支：只改数据文件并退出，不启动 HTTP 服务。
@@ -60,6 +62,7 @@ func main() {
 		log.Fatalf("数据加载失败：%v", err)
 	}
 	srv := NewServer(st, signer, pub)
+	srv.SetCORSOrigins(*corsOrigins)
 
 	// 随包插件播种：只在启动时做一次，幂等（同名同版本已存在则跳过）。
 	// 没有这一步，全新数据库的控制台插件页恒为空、安装恒 404。
