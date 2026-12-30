@@ -91,6 +91,17 @@ jobs:
           key: ${{ secrets.DEPLOY_KEY }}
           script: |
             cd /opt/prismhub
+            # 编排文件、部署脚本、备份/恢复脚本都来自这台机器的仓库副本，不是镜像里带的。
+            # 不先同步，就变成「拉的是新镜像、用的还是旧 compose」——最典型的是端口收窄
+            # （web 只绑回环）和 !override 这类编排改动，漏同步等于把安全加固留在仓库里。
+            # 不是 git 仓库时只提示不中断（允许手工维护的目录结构）。
+            if [ -d .git ]; then
+              # 用 commit sha 而不是分支/标签名：正式发布走 tag，服务器上不一定有对应分支，
+              # 拉全量 ref 后直接 check 到这次发版的提交，结果确定。
+              git fetch --prune --tags origin \
+                && git checkout -f ${{ github.sha }} \
+                || echo "警告：代码同步失败，继续用当前副本部署"
+            fi
             export OWNER=${{ github.repository_owner }}
             export PRISMHUB_DEPLOY_MODE=registry
             bash scripts/deploy.sh ${{ needs.build-push.outputs.version }}
