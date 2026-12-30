@@ -58,7 +58,7 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 > 生产覆盖层里删端口用 `!reset`、改端口用 `!override`——两者语义不同，写反了结果是
 > `ports` 被整体清空、站点 18088 直接不可达（需要 compose v2.24.4+，`scripts/deploy.sh` 已预检）。
 
-**上线前必须做的四件事**（做不到就不要对外）：
+**上线前必须做的五件事**（做不到就不要对外）：
 
 1. **改掉默认管理员口令。** 通过环境变量 `PRISMHUB_ADMIN_PASSWORD` 设定，或登录后用 `-reset-admin` 离线重置。仓库默认口令只用于本地骨架。
    > 叠加 `docker-compose.prod.yml` 时默认开启**严格播种**（`PRISMHUB_STRICT_SEED=1`）：数据卷里还没有管理员、又没填 `PRISMHUB_ADMIN_PASSWORD` 时，容器会**直接启动失败**并在日志说明原因，而不是静默落成 `admin123`。已有管理员的库不受影响，重启照常通过。裸跑二进制想启用同样保护，加 `-strict-seed` 或 `PRISMHUB_STRICT_SEED=1`。
@@ -70,6 +70,7 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
    > 反代的 XFF 只在你放开 `deploy/nginx.conf` 里的 realip 后才会被后端采纳。默认是「谁都不信」：
    > 容器 nginx 用自己对端地址覆盖 XFF，伪造值一定无效，代价是按 IP 节流退化成「同一用户名全局计数」。
    > 想恢复真实客户端 IP 用于审计，三条前提缺一不可——18088 只绑回环、反代用覆盖写法、realip 白名单只填反代自身地址（绝不要填 `0.0.0.0/0`）。
+5. **明确注册策略。** 开放注册默认带来源限流（10 分钟 10 次 / IP）与账号总数上限（默认 5000），但**先想清楚要不要开放**：只做邀请码或线下开通就把 `PRISMHUB_REGISTER_OPEN=0`，账号改由管理员创建。开放注册就等于把「谁都能调用一次 PBKDF2 + 重写整个数据文件」这个口子留给公网，限流只是把它压到可承受范围。
 
 ## 构建与测试
 
@@ -161,6 +162,62 @@ python _accept/probe-xff-throttle.py http://127.0.0.1:18088
 连打 5 次失败登录、每次都换一个伪造 `X-Forwarded-For`，第 6 次必须是 **429**。
 若第 6 次仍是 401，说明反代把客户端伪造值透传下去了（`$proxy_add_x_forwarded_for`，
 或给 `set_real_ip_from` 填了过宽的内网段），节流形同虚设。
+
+### 上线判定：开放注册不能把自己刷死
+
+`/api/auth/register` 无需鉴权，而每次调用都要跑一遍 PBKDF2（10 万次迭代）并**整体重写** `authcenter.json`，
+重名检查还是线性扫描。完全不限流时，脚本几分钟就能把账号表刷到几千条，把授权中心拖慢（自我 DoS）。
+现在按来源 IP 限流（10 分钟 10 次，超限锁定 10 分钟），并可选账号总数上限：
+
+```bash
+python _accept/probe-register-throttle.py http://127.0.0.1:18088
+```
+
+前 10 次注册（每次换一个伪造 XFF）返回 200，第 11、12 次必须 **429** 且提示含「频繁」。
+若伪造 XFF 能"换出"新配额，说明 nginx 又把 XFF 透传下去了。
+探针会留下 10 个 `_probe_reg_*` 测试账号（无任何授权，仅验证限流用）。
+
+策略开关（都是 authcenter 启动参数，容器里走环境变量）：
+
+| 变量 | 默认 | 含义 |
+|---|---|---|
+| `PRISMHUB_REGISTER_OPEN` | `1` | 置 `0` 关闭自助注册，账号只能由管理员开通（返回 403） |
+| `PRISMHUB_MAX_ACCOUNTS` | `5000` | 账号总数上限，`<=0` 不限制；到达后注册返回 403 而不是继续膨胀 |
+
+### 关闭自助注册之后，账号从哪来
+
+`PRISMHUB_REGISTER_OPEN=0` 关掉的是**公网入口**，不是运营者的开户能力。开户走两条等价通路：
+
+- 运营后台 → **账号管理** → 新建账号（填用户名、初始密码、角色）；
+- `POST /api/admin/accounts`（需管理员 token）。
+
+这两条通路与公开注册在位阶上有三处刻意差异，都属于设计而非遗漏：
+
+| 维度 | 公开注册 | 管理员建号 |
+|---|---|---|
+| 来源限流 | 10 分钟 10 次 / IP | **不限制**（限流是给匿名接口设的，管理员已有 token） |
+| 账号总数上限 | 受 `PRISMHUB_MAX_ACCOUNTS` 约束 | **不受约束**（否则账号被刷满后运营者会被锁在自己设的上限外面，只能去改数据文件） |
+| 角色 | 强制 `customer`（请求里的 `role` 被忽略） | 可选 `customer` / `admin` |
+| 口令下限 | 6 位（客户自助，容忍度优先） | **8 位**（与改密一致，多为正式客户/同事账号） |
+
+禁用与恢复是**成对**的（`POST /api/admin/accounts/{id}/disable|enable`）：只有禁用没有恢复等于单向门，
+误禁一个客户就只能去改 JSON。`enable` 幂等（已 active 返回 `changed:false`），
+禁用**即刻**让该账号已签发的会话失效——`authenticate` 每次请求都在读锁下校验
+`status`/`role`/`token_version`，不依赖 token 黑名单，所以不需要等待过期。
+后端禁止禁用当前登录账号（返回 400），前端直接把那一行换成"当前账号"文字而不是让人点了才报错。
+三个动作都写审计：`account.create` / `account.disable` / `account.enable`，`detail` 里带操作人。
+
+验收（打真实容器，不是单测）：
+
+```bash
+python _accept/probe-accounts-e2e.py                      # 28 项：建号/登录/越权/禁用/恢复/审计/校验边界
+node   _accept/shot-auth-ui.mjs --out shots-auth          # 22 项：后台账号页与用户端注册态的真实渲染 + 截图
+node   _accept/probe-console-register.mjs                 # 12 项：注册 → 自动登录 → reload 后的完整用户路径
+```
+
+用户端 `/console/` 的登录卡片带注册入口（自注册成功后自动登录，免二次输入）；
+站点关闭自助注册时，注册会直接显示服务端原文"当前未开放自助注册，请联系管理员开通账号"，
+而不是笼统一句"注册失败"。
 
 ## 安全边界（设计约束，不是待办）
 

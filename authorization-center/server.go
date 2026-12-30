@@ -33,6 +33,13 @@ type Server struct {
 	secret string       // 会话 token 的 HMAC 密钥，来自 Store.SessionSecret，重启后仍有效
 	replay *ReplayGuard // 设备上行写操作防重放（CLOUD-BRIDGE §2.1）
 	login  *LoginGuard  // 登录失败节流（防在线暴力破解）
+	// register 是开放注册的来源限流器：该接口无需鉴权、且每次调用都要跑一遍 PBKDF2
+	// （10 万次迭代）并整体重写 JSON 数据文件，不限流即可被脚本用作自我 DoS。
+	register *RateGuard
+	// registerOpen=false 时关闭自助注册，账号只能由管理员开通。
+	registerOpen bool
+	// maxAccounts>0 时限制账号总数，防止账号表被刷到失控（0 表示不限制）。
+	maxAccounts int
 	// corsOrigins 为允许跨源的来源白名单；默认为空＝仅同源可用。
 	// 由 SetCORSOrigins 注入（见 main.go 的 -cors-origins）。
 	// 用读写锁保护：Handler() 构建后仍可安全注入，且请求路径为只读。
@@ -61,9 +68,20 @@ func NewServer(store *Store, signer *license.Signer, pub ed25519.PublicKey) *Ser
 		secret: secret,
 		replay: NewPersistentReplayGuard(replayGuardPath(store.Path())),
 		login:  NewLoginGuard(),
+		// 默认开放自助注册，但带来源限流与账号总数上限；运营可用 -register-open=false
+		// 彻底关闭注册，或调高 -max-accounts。
+		register:     newRegisterGuard(),
+		registerOpen: true,
+		maxAccounts:  defaultMaxAccounts,
 		// 默认不开放任何跨源：未显式配置白名单时只允许同源访问。
 		corsOrigins: parseCORSOrigins(""),
 	}
+}
+
+// SetRegisterPolicy 注入注册策略：open=false 关闭自助注册；maxAccounts<=0 表示不限制账号总数。
+func (s *Server) SetRegisterPolicy(open bool, maxAccounts int) {
+	s.registerOpen = open
+	s.maxAccounts = maxAccounts
 }
 
 // SetCORSOrigins 注入跨源白名单（逗号分隔）。空串或不含有效来源时保持「仅同源」。
@@ -163,7 +181,10 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/orders", admin(s.handleCreateOrder))
 	mux.Handle("POST /api/pay/callback", admin(s.handlePayCallback))
 	mux.Handle("GET /api/admin/accounts", admin(s.handleAdminAccounts))
+	// POST /api/admin/accounts 是关闭自助注册（PRISMHUB_REGISTER_OPEN=0）后开通账号的唯一入口。
+	mux.Handle("POST /api/admin/accounts", admin(s.handleAdminCreateAccount))
 	mux.Handle("POST /api/admin/accounts/{id}/disable", admin(s.handleAdminDisableAccount))
+	mux.Handle("POST /api/admin/accounts/{id}/enable", admin(s.handleAdminEnableAccount))
 
 	// 管理端：授权列表与状态操作、设备、订单列表、审计、统计（均需管理员 token）。
 	mux.Handle("GET /api/licenses", admin(s.handleLicenses))

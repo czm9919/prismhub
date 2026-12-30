@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/prismhub/license"
@@ -30,6 +31,10 @@ func main() {
 		"允许跨源的来源白名单（逗号分隔，如 https://console.example.com）。默认为空＝仅同源可用；\"*\" 会被忽略")
 	strictSeed := flag.Bool("strict-seed", envOr("PRISMHUB_STRICT_SEED", "") == "1",
 		"首次启动若未设置 PRISMHUB_ADMIN_PASSWORD 则拒绝启动（避免线上静默落下默认口令 admin123）")
+	registerOpen := flag.Bool("register-open", envOr("PRISMHUB_REGISTER_OPEN", "1") != "0",
+		"是否开放 /api/auth/register 自助注册；关掉后账号只能由管理员开通")
+	maxAccounts := flag.Int("max-accounts", envInt("PRISMHUB_MAX_ACCOUNTS", defaultMaxAccounts),
+		"账号总数上限（<=0 表示不限制）；账号表全量驻留内存，设上限可防止被脚本刷爆")
 	flag.Parse()
 
 	// 离线重置分支：只改数据文件并退出，不启动 HTTP 服务。
@@ -65,6 +70,7 @@ func main() {
 	}
 	srv := NewServer(st, signer, pub)
 	srv.SetCORSOrigins(*corsOrigins)
+	srv.SetRegisterPolicy(*registerOpen, *maxAccounts)
 
 	// 随包插件播种：只在启动时做一次，幂等（同名同版本已存在则跳过）。
 	// 没有这一步，全新数据库的控制台插件页恒为空、安装恒 404。
@@ -93,6 +99,20 @@ func envOr(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// envInt 读取整数环境变量，未设置或非法时用 fallback。
+func envInt(key string, fallback int) int {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return fallback
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil {
+		log.Printf("[WARN] 环境变量 %s=%q 不是整数，改用默认值 %d", key, raw, fallback)
+		return fallback
+	}
+	return n
 }
 
 // loadOrCreateKey 读取 base64 私钥；文件不存在时生成 Ed25519 密钥对并写入磁盘。

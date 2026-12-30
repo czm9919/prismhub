@@ -36,6 +36,12 @@ services:
       #   PRISMHUB_CORS_ORIGINS=https://console.example.com,https://admin.example.com
       # 注意：不接受 "*"，源码会主动忽略，不会退回「放开全网」。
       PRISMHUB_CORS_ORIGINS: ${PRISMHUB_CORS_ORIGINS:-}
+      # 自助注册开关：默认开放（1）。置 0 后 /api/auth/register 一律 403，账号只能由管理员开通，
+      # 适合「只卖邀请码/线下开通」的运营方式。
+      PRISMHUB_REGISTER_OPEN: ${PRISMHUB_REGISTER_OPEN:-1}
+      # 账号总数上限（默认 5000，<=0 不限制）。账号表全量驻留内存、每次写盘整体重写，
+      # 不设上限时被脚本刷号会拖慢整个授权中心。
+      PRISMHUB_MAX_ACCOUNTS: ${PRISMHUB_MAX_ACCOUNTS:-5000}
     ports:
       # 宿主机 18080 直连授权中心（避开已占用端口），便于本地调试与网关直连公钥接口；
       # 生产环境建议删除此映射，只暴露 web 的 18088（由反代统一走 HTTPS）。

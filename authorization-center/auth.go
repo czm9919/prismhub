@@ -265,8 +265,33 @@ type registerReq struct {
 	Role     string `json:"role,omitempty"` // 仅作兼容：始终强制创建 customer
 }
 
+// defaultMaxAccounts 是账号总数默认上限，避免账号表被脚本刷到失控。
+// 账号表全量驻留内存、每次写盘整体重写、注册时的重名检查是线性扫描，
+// 因此「账号数量」本身就是一项需要设上限的资源。5000 对早期商用足够，超了调大即可。
+const defaultMaxAccounts = 5000
+
+// registerKey 返回注册限流的 key：按来源 IP 计数（默认部署下 nginx 已用 $remote_addr
+// 覆盖 XFF，伪造 X-Forwarded-For 无法伪造出多个身份）。
+func registerKey(r *http.Request) string {
+	return "register|" + clientIP(r)
+}
+
 // handleRegister 开放注册，只允许创建 customer 账号，忽略请求中的 role 字段。
+// 三层防护：来源限流（RateGuard）→ 账号总数上限 → 重名检查。
 func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
+	if !s.registerOpen {
+		bad(w, http.StatusForbidden, "当前未开放自助注册，请联系管理员开通账号")
+		return
+	}
+	key := registerKey(r)
+	if remain, blocked := s.register.Blocked(key, time.Now()); blocked {
+		secs := int(remain.Seconds() + 0.999)
+		if secs < 1 {
+			secs = 1
+		}
+		bad(w, http.StatusTooManyRequests, fmt.Sprintf("注册过于频繁，请 %d 秒后重试", secs))
+		return
+	}
 	var req registerReq
 	if err := decodeJSON(r, &req); err != nil {
 		bad(w, http.StatusBadRequest, "请求体格式错误")
@@ -281,20 +306,36 @@ func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
 		bad(w, http.StatusBadRequest, "密码至少 6 个字符")
 		return
 	}
+	// 通过基础校验即计入限流额度：否则攻击者可以用「重复用户名」这类廉价请求
+	// 无限刷接口，而每次都照样跑一遍 PBKDF2。
+	s.register.Hit(key, time.Now())
+
+	// 先做一次廉价的预检（只读锁 + 线性扫描），把明显重复的请求挡在 PBKDF2 之前。
+	if dup := s.usernameTaken(req.Username); dup {
+		bad(w, http.StatusConflict, "用户名已存在")
+		return
+	}
+	// 口令哈希（PBKDF2 10 万次迭代，约数十毫秒）必须放在锁外完成：
+	// 放在 store.mu 里会让并发注册互相串行，等于把 CPU 成本放大成全局停顿。
+	salt := randomHex(saltBytes)
+	hashed := hashPassword(req.Password, salt)
+
 	s.store.mu.Lock()
 	defer s.store.mu.Unlock()
-	for _, a := range s.store.Accounts {
-		if a != nil && strings.EqualFold(a.Username, req.Username) {
-			bad(w, http.StatusConflict, "用户名已存在")
-			return
-		}
+	// 锁内再查一次：预检到落盘之间可能有同名请求插进来。
+	if dup := s.usernameTakenLocked(req.Username); dup {
+		bad(w, http.StatusConflict, "用户名已存在")
+		return
 	}
-	salt := randomHex(saltBytes)
+	if s.maxAccounts > 0 && len(s.store.Accounts) >= s.maxAccounts {
+		bad(w, http.StatusForbidden, fmt.Sprintf("账号数量已达上限（%d），请联系管理员", s.maxAccounts))
+		return
+	}
 	acct := &Account{
 		ID:           "acc-" + randomHex(8),
 		Username:     req.Username,
 		Salt:         salt,
-		PasswordHash: hashPassword(req.Password, salt),
+		PasswordHash: hashed,
 		Role:         "customer",
 		Status:       "active",
 		CreatedAt:    time.Now().Unix(),
@@ -307,6 +348,23 @@ func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
 		"username": acct.Username,
 		"role":     acct.Role,
 	})
+}
+
+// usernameTaken 在只读锁下判断用户名是否已存在（大小写不敏感）。
+func (s *Server) usernameTaken(username string) bool {
+	s.store.mu.RLock()
+	defer s.store.mu.RUnlock()
+	return s.usernameTakenLocked(username)
+}
+
+// usernameTakenLocked 同上，调用方需持有 store.mu（读或写）。
+func (s *Server) usernameTakenLocked(username string) bool {
+	for _, a := range s.store.Accounts {
+		if a != nil && strings.EqualFold(a.Username, username) {
+			return true
+		}
+	}
+	return false
 }
 
 // handleMe 返回当前 token 对应的账号信息（由 authenticate 注入 context）。
@@ -346,6 +404,112 @@ func (s *Server) handleAdminAccounts(w http.ResponseWriter, r *http.Request) {
 		return list[i]["username"].(string) < list[j]["username"].(string)
 	})
 	ok(w, map[string]any{"accounts": list, "count": len(list)})
+}
+
+type adminCreateAccountReq struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+	Role     string `json:"role"`
+}
+
+// adminCreateMinPassword 是管理员开通账号时的口令长度下限。
+// 比开放注册（6 位）更严：开放注册面对的是客户自助口令，管理员开通的多为正式客户/同事账号。
+const adminCreateMinPassword = 8
+
+// handleAdminCreateAccount 由管理员开通账号（运营后台「账号管理 · 新建账号」）。
+// 这是 PRISMHUB_REGISTER_OPEN=0 时唯一能新增账号的入口：关掉自助注册后，
+// 运营者仍需要能开通客户账号，否则关闭注册等于把新增客户的路也堵死。
+// 与开放注册的差异：
+//   - 需要管理员 token，因此不做来源限流；
+//   - 不受 maxAccounts 约束（那是给公网自助注册设的防刷阈值，
+//     管理员建号是受控动作，卡在这里会把运营者锁在自己设的上限外面）；
+//   - 可以指定 role（admin / customer），开放注册永远只能创建 customer。
+func (s *Server) handleAdminCreateAccount(w http.ResponseWriter, r *http.Request) {
+	var req adminCreateAccountReq
+	if err := decodeJSON(r, &req); err != nil {
+		bad(w, http.StatusBadRequest, "请求体格式错误")
+		return
+	}
+	req.Username = strings.TrimSpace(req.Username)
+	if len(req.Username) < 3 {
+		bad(w, http.StatusBadRequest, "用户名至少 3 个字符")
+		return
+	}
+	if len(req.Password) < adminCreateMinPassword {
+		bad(w, http.StatusBadRequest, fmt.Sprintf("密码至少 %d 个字符", adminCreateMinPassword))
+		return
+	}
+	role := strings.TrimSpace(req.Role)
+	if role == "" {
+		role = "customer"
+	}
+	if role != "admin" && role != "customer" {
+		bad(w, http.StatusBadRequest, "角色只能是 admin 或 customer")
+		return
+	}
+	// 廉价预检放锁外，避免为一次必然失败的重名请求跑 PBKDF2。
+	if s.usernameTaken(req.Username) {
+		bad(w, http.StatusConflict, "用户名已存在")
+		return
+	}
+	salt := randomHex(saltBytes)
+	hashed := hashPassword(req.Password, salt) // 锁外计算（10 万次迭代，数十毫秒）
+
+	s.store.mu.Lock()
+	defer s.store.mu.Unlock()
+	if s.usernameTakenLocked(req.Username) {
+		bad(w, http.StatusConflict, "用户名已存在")
+		return
+	}
+	acct := &Account{
+		ID:           "acc-" + randomHex(8),
+		Username:     req.Username,
+		Salt:         salt,
+		PasswordHash: hashed,
+		Role:         role,
+		Status:       "active",
+		CreatedAt:    time.Now().Unix(),
+	}
+	s.store.Accounts[acct.ID] = acct
+	me, _ := r.Context().Value(ctxAccountKey{}).(*Account)
+	by := "admin"
+	if me != nil {
+		by = me.Username
+	}
+	s.store.audit("account.create", acct.ID, "username="+acct.Username+" role="+role+" by="+by)
+	s.store.save()
+	ok(w, map[string]any{
+		"id":         acct.ID,
+		"username":   acct.Username,
+		"role":       acct.Role,
+		"status":     acct.Status,
+		"created_at": acct.CreatedAt,
+	})
+}
+
+// handleAdminEnableAccount 管理员恢复（解禁）指定账号。
+// 与 disable 成对存在：只有禁用没有恢复，误禁一个客户就只能去改数据文件。
+func (s *Server) handleAdminEnableAccount(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimSpace(r.PathValue("id"))
+	if id == "" {
+		bad(w, http.StatusBadRequest, "账号 ID 不能为空")
+		return
+	}
+	s.store.mu.Lock()
+	defer s.store.mu.Unlock()
+	acct, exists := s.store.Accounts[id]
+	if !exists || acct == nil {
+		bad(w, http.StatusNotFound, "账号不存在")
+		return
+	}
+	if acct.Status == "active" {
+		ok(w, map[string]any{"id": id, "username": acct.Username, "status": acct.Status, "changed": false})
+		return
+	}
+	acct.Status = "active"
+	s.store.audit("account.enable", id, "管理员恢复账号 "+acct.Username)
+	s.store.save()
+	ok(w, map[string]any{"id": id, "username": acct.Username, "status": acct.Status, "changed": true})
 }
 
 // handleAdminDisableAccount 管理员禁用指定账号；禁止禁用自己。

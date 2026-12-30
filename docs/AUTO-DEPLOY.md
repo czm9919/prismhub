@@ -100,6 +100,7 @@ push / tag
 | `deploy/docker-compose.prod.yml` | 生产覆盖层：关闭 18080 调试口、web 绑回环、禁止提权与日志轮转 |
 | `deploy/nginx-tls.conf.example` | 宿主机 TLS 反代示例（80→443、HSTS、覆盖式 XFF、ACME 续期路径） |
 | `_accept/probe-xff-throttle.py` | 验证伪造 `X-Forwarded-For` 绕不过登录节流（第 6 次必须 429） |
+| `_accept/probe-register-throttle.py` | 验证开放注册的来源限流生效（第 11 次必须 429） |
 
 ## 10. 落地顺序
 
@@ -121,6 +122,7 @@ push / tag
 | 统一入口仅暴露 18088（web）；authcenter 18080 不再映射宿主机 | 已落地（prod 覆盖层 + deploy/rollback 默认叠加） |
 | 对外 HTTPS：宿主机 TLS 反代示例（80→443、HSTS、ACME webroot、64m 上传） | 已落地 `deploy/nginx-tls.conf.example`；自签证书实测 https `/api/health` 200 + HSTS、http 301 |
 | 反代不放大伪造 XFF（登录节流不可绕过） | 已落地：容器 nginx 用 `$remote_addr` 覆盖 XFF，默认不启用 realip；`_accept/probe-xff-throttle.py` 第 6 次 429 |
+| 开放注册不能把自己刷死（来源限流 + 账号总数上限 + 关闭开关） | 已落地：`rate_guard.go`（10 分钟 10 次 / IP，锁定 10 分钟）、`PRISMHUB_MAX_ACCOUNTS`（默认 5000）、`PRISMHUB_REGISTER_OPEN=0` 可关闭；`_accept/probe-register-throttle.py` 第 11 次 429；PBKDF2 已移出写锁 |
 | /v1 协议路径（CLOUD-BRIDGE §7 已实现部分）经 nginx + authcenter 非破坏性映射到既有 /api 处理器 | 已落地（`v1_alias.go`，旧 /api 不变，未映射 /v1 返回 40401） |
 | 插件跨平台包：`bin/<name>`（Linux amd64）+ `bin/<name>.exe`（Windows amd64），manifest entrypoint=`bin/<name>` | 已发布 advanced-channel 1.2.1 / guard-audit 1.1.4 / enterprise-sso 1.0.3 |
 | 插件运行时宿主（安装验签/SKU 门控/独立进程/失败回滚） | 已实现 `plugin-host`（待网关主进程嵌入调用） |

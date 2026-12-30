@@ -311,6 +311,24 @@
     getOrders: function () { return apiFetch('/api/orders'); },
     getAudit: function () { return apiFetch('/api/audit'); },
     getAccounts: function () { return apiFetch('/api/admin/accounts'); },
+    // 账号开通/禁用/恢复：关闭自助注册（PRISMHUB_REGISTER_OPEN=0）后，建号只能走这里。
+    createAccount: function (body) {
+      body = body || {};
+      return apiFetch('/api/admin/accounts', {
+        method: 'POST',
+        body: {
+          username: String(body.username == null ? '' : body.username).trim(),
+          password: String(body.password == null ? '' : body.password),
+          role: body.role || 'customer'
+        }
+      });
+    },
+    disableAccount: function (id) {
+      return apiFetch('/api/admin/accounts/' + encodeURIComponent(id) + '/disable', { method: 'POST', body: {} });
+    },
+    enableAccount: function (id) {
+      return apiFetch('/api/admin/accounts/' + encodeURIComponent(id) + '/enable', { method: 'POST', body: {} });
+    },
     // 插件分发：真实签名包发布、版本列表与下架
     getPluginReleases: function () { return apiFetch('/api/admin/plugins'); },
     publishPlugin: function (body) {

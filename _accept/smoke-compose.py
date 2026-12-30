@@ -254,6 +254,59 @@ code, raw, _ = call("POST", "/api/cloud/heartbeat",
                     headers=dev_headers(device_tok, INSTALL, MACHINE))
 must(code in (401, 403), "撤销后设备令牌失效 -> %d（期望 401/403）" % code)
 
+print("== 8. 账号管理链路（关闭自助注册后的唯一开户通路）==")
+# 这一组守的是运营前提：把 PRISMHUB_REGISTER_OPEN 关掉后，运营者仍必须能开通客户账号。
+# 因此断言「管理员建号可用 / 上限不卡管理员 / 禁用即刻踢掉旧会话 / 恢复可再用 / 审计留痕」。
+acc_suffix = str(int(time.time()))[-6:]
+new_user = "acc" + acc_suffix
+
+code, raw, _ = call("GET", "/api/admin/accounts", token=admin_tok)
+acct_before = data_of((code, raw, {})).get("count")
+must(code == 200 and isinstance(acct_before, int), "账号列表可用（当前 %s 个）" % acct_before)
+
+code, raw, _ = call("POST", "/api/admin/accounts",
+                    {"username": new_user, "password": "AccPass12345"}, token=admin_tok)
+created = data_of((code, raw, {}))
+must(code == 200 and created.get("role") == "customer", "管理员开通客户账号 %s -> %d" % (new_user, code))
+
+code, raw, _ = call("POST", "/api/auth/login", {"username": new_user, "password": "AccPass12345"})
+cust_tok = data_of((code, raw, {})).get("token", "")
+must(code == 200 and bool(cust_tok), "新开账号可立即登录")
+
+code, raw, _ = call("GET", "/api/admin/accounts", token=cust_tok)
+must(code == 403, "客户 token 访问管理接口被拒 -> %d（期望 403）" % code)
+
+# 校验边界：口令下限 8 位（比自助注册的 6 位更严）、角色只能 admin/customer。
+code, raw, _ = call("POST", "/api/admin/accounts",
+                    {"username": "accshort" + acc_suffix, "password": "1234567"}, token=admin_tok)
+must(code == 400 and "至少 8" in (jl(raw).get("message") or ""),
+     "管理员建号口令 7 位被拒 -> %d" % code)
+code, raw, _ = call("POST", "/api/admin/accounts",
+                    {"username": new_user.upper(), "password": "AccPass12345"}, token=admin_tok)
+must(code == 409, "重名大小写不敏感被拒 -> %d（期望 409）" % code)
+
+# 禁用 → 旧 token 立刻 401（authenticate 每次请求校验 status/token_version，无需黑名单）
+code, raw, _ = call("POST", "/api/admin/accounts/%s/disable" % created.get("id"), {}, token=admin_tok)
+must(code == 200, "禁用账号 -> %d" % code)
+code, raw, _ = call("GET", "/api/auth/me", token=cust_tok)
+must(code == 401, "禁用后旧 token 立即失效 -> %d（期望 401）" % code)
+code, raw, _ = call("POST", "/api/auth/login", {"username": new_user, "password": "AccPass12345"})
+must(code == 401, "禁用后无法登录 -> %d（期望 401）" % code)
+
+# 恢复必须成对存在：只有禁用没有恢复 = 误禁一个客户就只能改数据文件。
+code, raw, _ = call("POST", "/api/admin/accounts/%s/enable" % created.get("id"), {}, token=admin_tok)
+must(code == 200 and data_of((code, raw, {})).get("changed") is True, "恢复账号 -> %d" % code)
+code, raw, _ = call("POST", "/api/admin/accounts/%s/enable" % created.get("id"), {}, token=admin_tok)
+must(code == 200 and data_of((code, raw, {})).get("changed") is False, "重复恢复幂等（changed=false）")
+code, raw, _ = call("POST", "/api/auth/login", {"username": new_user, "password": "AccPass12345"})
+must(code == 200, "恢复后可重新登录 -> %d" % code)
+
+# 审计留痕三件套：出问题要能查出是谁开的号、谁禁的。
+code, raw, _ = call("GET", "/api/audit", token=admin_tok)
+acts = set(a.get("action") for a in (data_of((code, raw, {})).get("items") or []))
+for kind in ("account.create", "account.disable", "account.enable"):
+    must(kind in acts, "审计含 %s" % kind)
+
 print("")
 print("通过 %d 项，失败 %d 项" % (ok_count, fail_count))
 if fail_count:

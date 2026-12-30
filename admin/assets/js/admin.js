@@ -64,6 +64,12 @@
       { time: '2026-12-20 15:47', op: '苏晓', action: '调整 SKU 价格', obj: 'sku-team-pro', ip: '120.79.55.17', dot: 'warn' },
       { time: '2026-12-20 11:26', op: '林哲', action: '轮换签名密钥', obj: 'kid-ph-2026-09-a1', ip: '116.62.18.204', dot: 'danger' }
     ],
+    accounts: [
+      { id: 'acc-demo-admin', username: 'admin', role: 'admin', status: 'active', created_at: 1797000000 },
+      { id: 'acc-demo-001', username: '星澜科技', role: 'customer', status: 'active', created_at: 1797200000 },
+      { id: 'acc-demo-002', username: '云图智能', role: 'customer', status: 'active', created_at: 1797400000 },
+      { id: 'acc-demo-003', username: '木星网络', role: 'customer', status: 'disabled', created_at: 1797600000 }
+    ],
     systemSettings: {},
     publicKey: 'MFwwDQYJKoZIhvcNAQEBBQADSwAwSAJBAK7mQ2xF4tP9sN1vYhR8dU3cL6jW0aZ\n' +
       'B5eKpTgXnM2rS7yHqF4dC9vL1uJ8wE3oN6aRtYsQ0mP5bK2xH7fUcDw1vZo=\n' +
@@ -107,6 +113,7 @@
     { id: 'devices', title: '激活设备', render: viewDevices },
     { id: 'plugins', title: '插件包管理', render: viewPlugins },
     { id: 'revocations', title: '撤销列表', render: viewRevocations },
+    { id: 'accounts', title: '账号管理', render: viewAccounts },
     { id: 'audit', title: '审计日志', render: viewAudit },
     { id: 'settings', title: '系统设置', render: viewSettings }
   ];
@@ -345,7 +352,57 @@
       '<div class="panel"><div class="panel-body">' + (liveAdmin && liveAdminState.audit === null ? '' : '<div class="timeline">' + (rows || emptyState('当前没有审计记录')) + '</div>') + '</div></div>';
   }
 
-  // 9. 系统设置
+  // 9. 账号管理：开通 / 禁用 / 恢复
+  // 为什么需要这一页：PRISMHUB_REGISTER_OPEN=0 关掉自助注册后，如果后台不能建号，
+  // 运营者就再也开不出客户账号（原来只有 seedAdmin 与公开注册两条写入路径）。
+  function accountTime(ts) {
+    if (!ts) return '—';
+    return new Date(ts * 1000).toLocaleString('zh-CN');
+  }
+  function viewAccounts() {
+    var list = MOCK.accounts || [];
+    // 当前登录账号不允许在这里禁用（后端同样拒绝），UI 预先换成不可点标记，
+    // 避免用户点下去才收到 400「不能禁用当前登录账号」。
+    var me = (API && API.getUsername) ? API.getUsername() : '';
+    var rows = list.map(function (a, i) {
+      var isAdmin = a.role === 'admin';
+      var disabled = a.status === 'disabled';
+      var isSelf = !!me && a.username === me && !API.isDemoSession();
+      var act;
+      if (isSelf) {
+        act = '<span class="count" title="不能禁用当前登录账号">当前账号</span>';
+      } else if (disabled) {
+        act = '<button class="btn btn-sm btn-ghost" data-acc-enable="' + i + '">恢复</button>';
+      } else {
+        act = '<button class="btn btn-sm btn-danger" data-acc-disable="' + i + '">禁用</button>';
+      }
+      return '<tr><td class="mono">' + esc(a.username) + '</td>' +
+        '<td>' + badge(isAdmin ? '运营管理员' : '客户', isAdmin ? 'info' : '') + '</td>' +
+        '<td>' + badge(disabled ? '已禁用' : '正常', disabled ? 'off' : 'ok') + '</td>' +
+        '<td class="mono">' + esc(accountTime(a.created_at)) + '</td>' +
+        '<td><div class="row-actions">' + act + '</div></td></tr>';
+    }).join('');
+    var adminCount = list.filter(function (a) { return a.role === 'admin'; }).length;
+    var disabledCount = list.filter(function (a) { return a.status === 'disabled'; }).length;
+    return head('账号管理', '客户与运营账号的开通、禁用与恢复 · 关闭自助注册后此处是唯一的开通入口',
+      '<button class="btn btn-ghost" data-acc-reload>' + icon('refresh') + '刷新</button>' +
+      '<button class="btn btn-primary" data-modal="account-new">' + icon('plus') + '新建账号</button>') +
+      liveAdminNotice('accounts', '账号') +
+      '<div class="filter-bar"><span class="count">共 ' + list.length + ' 个账号 · 管理员 ' +
+        adminCount + ' · 已禁用 ' + disabledCount + '</span><div class="spacer"></div>' +
+        '<span class="count">限流与上限只约束公开注册，不影响管理员建号</span></div>' +
+      '<div class="panel"><div class="table-wrap"><table class="data-table"><thead><tr>' +
+        '<th>用户名</th><th>角色</th><th>状态</th><th>创建时间</th><th>操作</th>' +
+        '</tr></thead><tbody>' +
+        (rows || '<tr><td colspan="5">' + (liveAdmin && liveAdminState.accounts === null
+          ? '账号加载失败或响应格式异常，请检查连接后刷新'
+          : emptyState('还没有账号，点击右上角「新建账号」开通第一个客户账号')) + '</td></tr>') +
+      '</tbody></table></div></div>' +
+      '<p class="panel-desc" style="margin-top:14px">禁用会立刻让该账号已签发的会话失效，恢复后需重新登录。' +
+        '为保证仍有可用的运营入口，系统禁止禁用当前登录账号。</p>';
+  }
+
+  // 10. 系统设置
   function viewSettings() {
     var st = MOCK.systemSettings || {};
     var checked = function (k, dft) {
@@ -525,6 +582,25 @@
     });
   }
 
+  function openAccountNewModal() {
+    openModal({
+      title: '新建账号',
+      body: '<div class="field"><label>用户名 <span class="required">*</span></label>' +
+          '<input type="text" data-f="accuser" placeholder="至少 3 个字符，登录名" autocomplete="off"></div>' +
+        '<div class="field"><label>初始密码 <span class="required">*</span></label>' +
+          '<input type="password" data-f="accpass" placeholder="至少 8 个字符" autocomplete="new-password">' +
+          // 口令下限写进可见文案而不是只放 placeholder：placeholder 一开始输入就消失，
+          // 用户敲了 7 位才被拦会以为系统在挑刺。
+          '<div class="hint">初始密码至少 8 个字符；请通过安全渠道交给客户，登录后可在控制台自行修改密码</div></div>' +
+        '<div class="field"><label>角色</label>' +
+          '<select data-f="accrole"><option value="customer">客户（仅能访问购买/授权相关接口）</option>' +
+          '<option value="admin">运营管理员（可进入运营后台）</option></select></div>' +
+        '<p class="panel-desc">新建账号不受公开注册的来源限流与账号总数上限约束；该动作会计入审计日志。</p>',
+      foot: '<button class="btn btn-ghost" data-modal-close>取消</button>' +
+        '<button class="btn btn-primary" data-modal-confirm="account-new">创建账号</button>'
+    });
+  }
+
   /* ---------------- 路由与交互 ---------------- */
   var viewEl = document.getElementById('view');
   var titleEl = document.getElementById('pageTitle');
@@ -603,6 +679,7 @@
       var kind = m.getAttribute('data-modal');
       if (kind === 'issue') openIssueModal();
       else if (kind === 'sku-new') openSkuNewModal();
+      else if (kind === 'account-new') openAccountNewModal();
       else if (kind === 'pkg-upload') openUploadModal();
       return;
     }
@@ -666,6 +743,28 @@
       }
       if (act === 'upload') {
         closeModal(); demoToast('插件包上传任务已提交'); return;
+      }
+      if (act === 'account-new') {
+        var accName = modalVal('accuser').replace(/^\s+|\s+$/g, '');
+        var accPass = modalVal('accpass');
+        var accRole = modalVal('accrole') || 'customer';
+        if (accName.length < 3) { toast('用户名过短', '用户名至少 3 个字符', 'warn'); return; }
+        if (accPass.length < 8) { toast('密码过短', '初始密码至少 8 个字符', 'warn'); return; }
+        if (!liveAdmin || !API || !API.createAccount) {
+          MOCK.accounts.unshift({ id: 'acc-demo-' + Date.now(), username: accName, role: accRole, status: 'active', created_at: Math.floor(Date.now() / 1000) });
+          closeModal(); demoToast('演示环境：账号仅加入本地列表，未写入授权中心'); render(); return;
+        }
+        var btn = confirm;
+        btn.disabled = true;
+        API.createAccount({ username: accName, password: accPass, role: accRole }).then(function (d) {
+          closeModal();
+          toast('账号已创建', (d && d.username ? d.username : accName) + '（' + (accRole === 'admin' ? '运营管理员' : '客户') + '）', 'ok');
+          applyLiveAdmin();
+        }).catch(function (e) {
+          btn.disabled = false;
+          toast('创建失败', (e && e.message) || '请检查用户名是否已存在', 'warn');
+        });
+        return;
       }
       closeModal(); demoToast(); return;
     }
@@ -732,6 +831,51 @@
 
     if (t.closest('[data-sys-save]')) { saveSystemSettings(); return; }
     if (t.closest('[data-pw-change]')) { submitPasswordChange(); return; }
+
+    // 账号管理：禁用 / 恢复 / 刷新
+    var ad = t.closest('[data-acc-disable]');
+    if (ad) {
+      var ai = parseInt(ad.getAttribute('data-acc-disable'), 10);
+      var target = MOCK.accounts[ai];
+      if (!target) return;
+      if (!liveAdmin || !API || !API.disableAccount) {
+        MOCK.accounts[ai].status = 'disabled';
+        demoToast('演示环境：账号已标记为禁用'); render(); return;
+      }
+      target._busy = true;
+      API.disableAccount(target.id).then(function () {
+        toast('账号已禁用', target.username + ' 的会话已失效', 'ok');
+        applyLiveAdmin();
+      }).catch(function (e) {
+        toast('禁用失败', (e && e.message) || '请稍后重试', 'warn');
+      });
+      return;
+    }
+    var ae = t.closest('[data-acc-enable]');
+    if (ae) {
+      var ei = parseInt(ae.getAttribute('data-acc-enable'), 10);
+      var target2 = MOCK.accounts[ei];
+      if (!target2) return;
+      if (!liveAdmin || !API || !API.enableAccount) {
+        MOCK.accounts[ei].status = 'active';
+        demoToast('演示环境：账号已恢复'); render(); return;
+      }
+      API.enableAccount(target2.id).then(function () {
+        toast('账号已恢复', target2.username + ' 可以重新登录', 'ok');
+        applyLiveAdmin();
+      }).catch(function (e) {
+        toast('恢复失败', (e && e.message) || '请稍后重试', 'warn');
+      });
+      return;
+    }
+    if (t.closest('[data-acc-reload]')) {
+      if (liveAdmin && API && API.getAccounts) {
+        API.getAccounts().then(function () { applyLiveAdmin(); }).catch(function (e) {
+          toast('刷新失败', (e && e.message) || '请检查连接', 'warn');
+        });
+      } else { demoToast('演示环境使用内置账号列表'); }
+      return;
+    }
     if (t.closest('[data-toast]')) { demoToast(); return; }
     if (t.closest('#bellBtn')) { demoToast('暂无新通知'); return; }
     if (t.closest('#userBtn')) { demoToast('账号菜单在演示环境不可用'); return; }
@@ -791,7 +935,7 @@
   var API = window.PHAPI;
   var liveAdmin = false;
   var livePlugins = null;
-  var liveAdminState = { stats: null, licenses: null, orders: null, devices: null, audit: null, skus: null, publicKey: null, plugins: null, settings: null };
+  var liveAdminState = { stats: null, licenses: null, orders: null, devices: null, audit: null, skus: null, publicKey: null, plugins: null, settings: null, accounts: null };
   var liveAdminPartial = false;
   function liveAdminNotice(key, label) {
     if (!liveAdmin) return '';
@@ -832,9 +976,10 @@
       API.getSkus().catch(function(){return null;}),
       API.getPublicKey().catch(function(){return null;}),
       API.getPluginReleases ? API.getPluginReleases().catch(function(){return null;}) : Promise.resolve(null),
-      API.getSystemSettings ? API.getSystemSettings().catch(function(){return null;}) : Promise.resolve(null)
+      API.getSystemSettings ? API.getSystemSettings().catch(function(){return null;}) : Promise.resolve(null),
+      API.getAccounts ? API.getAccounts().catch(function(){return null;}) : Promise.resolve(null)
     ]).then(function(r){
-      var st=r[0], lics=r[1], orders=r[2], devs=r[3], audit=r[4], skus=r[5], pub=r[6], rels=r[7], sysst=r[8];
+      var st=r[0], lics=r[1], orders=r[2], devs=r[3], audit=r[4], skus=r[5], pub=r[6], rels=r[7], sysst=r[8], accs=r[9];
       var licItems = listItems(lics), orderItems = listItems(orders), deviceItems = listItems(devs), auditItems = listItems(audit);
       var pluginItems = listItems(rels);
       var skuMap = skus && typeof skus === 'object' && skus.skus !== undefined ? skus.skus : skus;
@@ -842,6 +987,8 @@
       var skuValid = !!skuMap && typeof skuMap === 'object';
       var publicKeyValid = !!(pub && typeof pub === 'object' && typeof pub.public_key === 'string');
       var settingsValid = !!(sysst && typeof sysst === 'object');
+      // 账号列表：授权中心返回 { accounts: [...], count }，与其它列表接口的 items/list 结构不同，单独解析。
+      var accItems = accs && Array.isArray(accs.accounts) ? accs.accounts : (Array.isArray(accs) ? accs : null);
       liveAdmin = true;
       liveAdminState.stats = statsValid ? 'ok' : null;
       liveAdminState.licenses = licItems ? (licItems.length ? 'ok' : 'empty') : null;
@@ -852,8 +999,9 @@
       liveAdminState.publicKey = publicKeyValid ? 'ok' : null;
       liveAdminState.plugins = pluginItems ? (pluginItems.length ? 'ok' : 'empty') : null;
       liveAdminState.settings = settingsValid ? 'ok' : null;
+      liveAdminState.accounts = accItems ? (accItems.length ? 'ok' : 'empty') : null;
       liveAdminPartial = [liveAdminState.stats, liveAdminState.licenses, liveAdminState.orders, liveAdminState.devices, liveAdminState.audit,
-        liveAdminState.skus, liveAdminState.publicKey, liveAdminState.plugins, liveAdminState.settings].some(function (x) { return x === null; });
+        liveAdminState.skus, liveAdminState.publicKey, liveAdminState.plugins, liveAdminState.settings, liveAdminState.accounts].some(function (x) { return x === null; });
       livePlugins = pluginItems || [];
       if (settingsValid) MOCK.systemSettings = sysst;
       MOCK.licenses = [];
@@ -862,6 +1010,12 @@
       MOCK.audit = [];
       MOCK.skus = [];
       MOCK.revocations = [];
+      MOCK.accounts = [];
+      if (accItems) {
+        MOCK.accounts = accItems.map(function (a) {
+          return { id: a.id, username: a.username, role: a.role || 'customer', status: a.status || 'active', created_at: a.created_at || 0 };
+        });
+      }
       if (!publicKeyValid) MOCK.publicKey = '';
       if(!statsValid){ MOCK.stats = MOCK.stats.map(function (s) { return { label: s.label, value: '—', sub: '统计加载失败或响应格式异常', icon: s.icon, tone: s.tone }; }); }
       if(statsValid){
