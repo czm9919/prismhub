@@ -60,6 +60,7 @@ docker compose -f docker-compose.prod.yml up -d
    > 叠加 `docker-compose.prod.yml` 时默认开启**严格播种**（`PRISMHUB_STRICT_SEED=1`）：数据卷里还没有管理员、又没填 `PRISMHUB_ADMIN_PASSWORD` 时，容器会**直接启动失败**并在日志说明原因，而不是静默落成 `admin123`。已有管理员的库不受影响，重启照常通过。裸跑二进制想启用同样保护，加 `-strict-seed` 或 `PRISMHUB_STRICT_SEED=1`。
 2. **确认跨源策略。** 跨源默认**关闭**：不回 `Access-Control-Allow-Origin`，只允许同源访问。三站与接口同域名部署（推荐）时无需任何配置。只有控制台 / 运营后台在**独立域名**时才需要设 `PRISMHUB_CORS_ORIGINS=https://console.example.com,...`（对应启动参数 `-cors-origins`）。`*` 会被源码主动忽略，不会退回放开全网；所有响应恒带 `Vary: Origin`，避免 CDN 缓存串源。对外必须只经 HTTPS 暴露。
 3. **保护私钥与数据文件。** `priv.key` 只在授权中心，网关侧只持公钥；`authcenter.json` 含账号哈希与授权记录，需备份且不可公开。二者均已在 `.gitignore` 中排除。
+   > 备份与恢复是一对，不能只做前半截：`deploy/backup-authdata.sh` 每日归档，`deploy/restore-authdata.sh` 负责还原（校验归档含 `authcenter.json`、覆盖前自动再备份一次、解包后把属主修回容器运行用户 `100:101`）。恢复演练：`PRISMHUB_VOLUME=<另一个卷> ./restore-authdata.sh <归档> --yes`，不会碰生产容器。
 
 ## 构建与测试
 
@@ -126,6 +127,18 @@ go test -run TestLiveOfficialPlugin -v -count=1
 
 通过标准：日志出现「插件已启动：`guard-audit@1.1.4`（PID …）」且「真实插件进程调用通过」——
 即验签 → 安装 → 拉起子进程 → 高风险词命中 `pass=false` → 正常内容放行全部成立。
+
+### 上线判定：备份能恢复（不是「有备份文件」）
+
+备份脚本跑成功 ≠ 能恢复。两个真实坑：归档可能写进容器层随 `--rm` 一起消失；解包出来的文件若是 root 属主，
+容器（uid 100）读不到 `0600` 的 `authcenter.json`，直接起不来。一条命令验完：
+
+```bash
+bash _accept/accept-backup-restore.sh "$PRISMHUB_ADMIN_PASSWORD"
+```
+
+它做三件事：备份 → 恢复到独立卷 → 用恢复出来的卷**真起一个授权中心**（端口 18099）并校验健康检查与管理员登录。
+通过标准：7/7 全 ok（备份落盘、恢复成功、属主 100:101、健康检查 ok、管理员可登录）。演练全程不碰生产容器与生产卷。
 
 ## 安全边界（设计约束，不是待办）
 

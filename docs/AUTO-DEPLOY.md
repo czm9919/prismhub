@@ -54,6 +54,12 @@ push / tag
 
 - 私钥 `priv.key`、`SessionSecret`、数据库 `authcenter.json` 绝不进镜像和仓库
 - 生产机用 Docker volume `prismhub_authdata` 持久化，已提供 `deploy/backup-authdata.sh` 纳入每日备份（只读挂载、保留 14 天；无 docker 权限时可配置免密 sudo 或 `SUDO_PASSWORD`，口令不写入脚本）
+- 配套 `deploy/restore-authdata.sh` 做恢复：先校验归档里确有 `authcenter.json`，覆盖前自动对当前卷再备份一次，解包后把属主修回容器运行用户（uid 100 / gid 101），否则恢复出来的文件是 root 属主、`0600`，容器直接读不到
+  ```bash
+  # 恢复（会要求输入 yes 确认；演练到另一个卷用 PRISMHUB_VOLUME=xxx 且不会拦生产容器）
+  cd deploy && ./restore-authdata.sh backups/prismhub-authdata-20261230-184317.tar.gz --stop
+  ```
+  备份脚本不再写死镜像名：按 `PRISMHUB_BACKUP_IMAGE` → 运行中 `prismhub-authcenter` 的实际镜像 → 本地 `local` 镜像 依次解析，避免生产（`ghcr.io/...`）上找不到镜像导致每天「备份失败但没人发现」。
 - GitHub Secrets 只存：SSH 私钥（模式 A）、`DEPLOY_WEBHOOK_URL` / `NOTIFY_SMTP_*`（可选部署通知）、GHCR token（GITHUB_TOKEN 自动提供，通常不用手动配）
 - 生产首次启动请通过 `deploy/.env` 设置 `PRISMHUB_ADMIN_USERNAME` / `PRISMHUB_ADMIN_PASSWORD` 覆盖默认口令；已有数据需改密请走后台「系统设置 → 账号安全」，忘记口令可用 `authcenter -reset-admin` 离线重置
 
@@ -61,7 +67,7 @@ push / tag
 
 - 保留最近 3 个版本的镜像（GHCR 自动保留）
 - 回滚：把 compose 里的 tag 改回旧版本 → `docker compose up -d`
-- 数据库回滚：用备份的 `authcenter.json` 覆盖 volume 内的文件
+- 数据库回滚：用备份的 `authcenter.json` 覆盖 volume 内的文件 —— 不要手工 `docker cp`，用 `deploy/restore-authdata.sh`，它会顺带修属主/权限并先做一次自保备份
 - 一键脚本：`scripts/rollback.sh <version>`
 
 ## 7. 健康检查与放行
@@ -87,6 +93,7 @@ push / tag
 | `scripts/rollback.sh` | 一键回滚 |
 | `scripts/poll-deploy.sh` | 模式 B 的轮询脚本 |
 | `deploy/backup-authdata.sh` | 每日备份 `prismhub_authdata` 并清理过期归档 |
+| `deploy/restore-authdata.sh` | 从归档恢复数据卷（校验归档、自保备份、修属主权限） |
 | `deploy/docker-compose.prod.yml` | 生产覆盖层：关闭 18080 调试口、禁止提权与日志轮转 |
 
 ## 10. 落地顺序
