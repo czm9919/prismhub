@@ -7,8 +7,10 @@
 #
 # 相对基础编排的加固：
 #   - 移除 authcenter 的 18080 直连调试端口，只留 web(18088) 统一入口反代 /api/ 与 /public-key；
-#     （ports 的 !reset 标签属于 Compose 规范扩展，需 docker compose v2.24.4 及以上；
+#     （ports 的 !reset / !override 标签属于 Compose 规范扩展，需 docker compose v2.24.4 及以上；
 #       低于该版本会解析失败，deploy.sh 已做版本预检）
+#     ★ 两者语义不同，别写反：!reset = 把字段重置为零值（带的值会被忽略，ports 直接变空 = 站点不可达）；
+#       !override = 用给定值整体替换。删端口用 !reset，改端口用 !override。
 #   - web 默认只监听回环地址（127.0.0.1:18088）：对外必须由宿主机 TLS 反代或 Cloudflare Tunnel 接入，
 #     否则管理员口令会以明文走公网。没有 TLS 反代、暂时要直连的，在 .env 里设 PRISMHUB_BIND_ADDR=0.0.0.0；
 #   - 禁止容器提权 no-new-privileges，并限制 JSON 日志单文件大小与保留份数；
@@ -37,7 +39,9 @@ services:
   web:
     # 默认只绑回环：必须经宿主机 TLS 反代（deploy/nginx-tls.conf.example）或隧道访问。
     # 直接用 http://<公网IP>:18088 打开后台 = 口令与令牌明文过网，不能算上线。
-    ports: !reset
+    # 这里必须是 !override 而不是 !reset：!reset 会把 ports 整体清空（实测 config 出来 ports 为空，
+    # 站点 18088 完全不可达），只有 !override 才是「用下面这条替换基础编排里的 0.0.0.0:18088」。
+    ports: !override
       - "${PRISMHUB_BIND_ADDR:-127.0.0.1}:18088:80"
     security_opt:
       - no-new-privileges:true

@@ -51,16 +51,25 @@ python -m http.server 18080
 
 ```bash
 cd deploy && cp .env.example .env   # 必填：管理员口令、域名、镜像版本
-docker compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 ```
 
-**上线前必须做的三件事**（做不到就不要对外）：
+> 生产覆盖层必须与基础编排叠加，单独 `-f docker-compose.prod.yml` 会缺服务定义。
+> 生产覆盖层里删端口用 `!reset`、改端口用 `!override`——两者语义不同，写反了结果是
+> `ports` 被整体清空、站点 18088 直接不可达（需要 compose v2.24.4+，`scripts/deploy.sh` 已预检）。
+
+**上线前必须做的四件事**（做不到就不要对外）：
 
 1. **改掉默认管理员口令。** 通过环境变量 `PRISMHUB_ADMIN_PASSWORD` 设定，或登录后用 `-reset-admin` 离线重置。仓库默认口令只用于本地骨架。
    > 叠加 `docker-compose.prod.yml` 时默认开启**严格播种**（`PRISMHUB_STRICT_SEED=1`）：数据卷里还没有管理员、又没填 `PRISMHUB_ADMIN_PASSWORD` 时，容器会**直接启动失败**并在日志说明原因，而不是静默落成 `admin123`。已有管理员的库不受影响，重启照常通过。裸跑二进制想启用同样保护，加 `-strict-seed` 或 `PRISMHUB_STRICT_SEED=1`。
 2. **确认跨源策略。** 跨源默认**关闭**：不回 `Access-Control-Allow-Origin`，只允许同源访问。三站与接口同域名部署（推荐）时无需任何配置。只有控制台 / 运营后台在**独立域名**时才需要设 `PRISMHUB_CORS_ORIGINS=https://console.example.com,...`（对应启动参数 `-cors-origins`）。`*` 会被源码主动忽略，不会退回放开全网；所有响应恒带 `Vary: Origin`，避免 CDN 缓存串源。对外必须只经 HTTPS 暴露。
 3. **保护私钥与数据文件。** `priv.key` 只在授权中心，网关侧只持公钥；`authcenter.json` 含账号哈希与授权记录，需备份且不可公开。二者均已在 `.gitignore` 中排除。
    > 备份与恢复是一对，不能只做前半截：`deploy/backup-authdata.sh` 每日归档，`deploy/restore-authdata.sh` 负责还原（校验归档含 `authcenter.json`、覆盖前自动再备份一次、解包后把属主修回容器运行用户 `100:101`）。恢复演练：`PRISMHUB_VOLUME=<另一个卷> ./restore-authdata.sh <归档> --yes`，不会碰生产容器。
+4. **把 HTTPS 挡在前面。** 容器里的 web 只监听 `127.0.0.1:18088`（`docker-compose.prod.yml` 默认如此，`PRISMHUB_BIND_ADDR=0.0.0.0` 是应急直连口，等于把口令明文挂到公网，不能算上线）。宿主机 TLS 反代照抄 [`deploy/nginx-tls.conf.example`](deploy/nginx-tls.conf.example)：80→443 301（保留 ACME 续期路径）、TLSv1.2/1.3、HSTS、64m 上传、**覆盖式** `X-Forwarded-For`。落地验收（自签证书即可先验链路）：`/api/health` 走 https 返回 200 且带 `Strict-Transport-Security`，http 访问返回 301。
+
+   > 反代的 XFF 只在你放开 `deploy/nginx.conf` 里的 realip 后才会被后端采纳。默认是「谁都不信」：
+   > 容器 nginx 用自己对端地址覆盖 XFF，伪造值一定无效，代价是按 IP 节流退化成「同一用户名全局计数」。
+   > 想恢复真实客户端 IP 用于审计，三条前提缺一不可——18088 只绑回环、反代用覆盖写法、realip 白名单只填反代自身地址（绝不要填 `0.0.0.0/0`）。
 
 ## 构建与测试
 
@@ -79,7 +88,7 @@ python ../_smoke/smoke.py
 
 冒烟脚本只用标准库、只打真实 HTTP，断言失败即非零退出，覆盖 13 个分组（健康/公钥、注册登录、管理员边界、插件播种可见性、SKU 目录、插件门控、配置模板、用量、告警、撤销、`/v1` 别名、设备通道、重启持久化）。
 
-### 上线判定：容器化端到端验收（34 项）
+### 上线判定：容器化端到端验收（43 项）
 
 进程态冒烟只能证明代码逻辑，证明不了「镜像 + 编排 + 反代」这一层。上线前必须跑这条：
 
@@ -139,6 +148,19 @@ bash _accept/accept-backup-restore.sh "$PRISMHUB_ADMIN_PASSWORD"
 
 它做三件事：备份 → 恢复到独立卷 → 用恢复出来的卷**真起一个授权中心**（端口 18099）并校验健康检查与管理员登录。
 通过标准：7/7 全 ok（备份落盘、恢复成功、属主 100:101、健康检查 ok、管理员可登录）。演练全程不碰生产容器与生产卷。
+
+### 上线判定：伪造 XFF 绕不过登录节流
+
+登录节流按「用户名 + 客户端 IP」计数（15 分钟 5 次失败即锁定），`clientIP()` 取 `X-Forwarded-For` 的
+**第一个**地址。任何「追加式」XFF 写法都会把节流 key 交给攻击者：
+
+```bash
+python _accept/probe-xff-throttle.py http://127.0.0.1:18088
+```
+
+连打 5 次失败登录、每次都换一个伪造 `X-Forwarded-For`，第 6 次必须是 **429**。
+若第 6 次仍是 401，说明反代把客户端伪造值透传下去了（`$proxy_add_x_forwarded_for`，
+或给 `set_real_ip_from` 填了过宽的内网段），节流形同虚设。
 
 ## 安全边界（设计约束，不是待办）
 

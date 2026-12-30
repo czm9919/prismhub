@@ -20,3 +20,4 @@
 *.jpg binary
 *.ico binary
 *.woff2 binary
+*.py text eol=lf

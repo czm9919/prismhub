@@ -39,6 +39,9 @@ push / tag
 
 **A. SSH 直接部署（简单）**
 - `scripts/deploy.sh` / `scripts/rollback.sh` **默认叠加** `deploy/docker-compose.prod.yml`：关闭 18080 直连调试口（仅保留 18088 统一入口）、容器禁止提权、日志轮转；本地调试如需保留 18080 可用 `PRISMHUB_DEV=1 ./deploy.sh --build`
+- 生产覆盖层里**删端口用 `!reset`、改端口用 `!override`**：`!reset` 是把字段重置成零值（带的值会被忽略，写错就是 `ports` 清空、18088 不可达），只有 `!override` 才是「用给定值替换」。两者都要 compose v2.24.4+，`deploy.sh` 已在拉起前预检版本，低版本直接给出升级提示而不是一句莫名的 yaml 报错
+- web 默认只绑 `127.0.0.1:18088`：对外必须挂宿主机 TLS 反代（`deploy/nginx-tls.conf.example`）或隧道。没有 TLS 就先设 `PRISMHUB_BIND_ADDR=0.0.0.0` 直连，等于管理员口令明文过公网，只能当临时手段
+- 镜像拉取失败时 `deploy.sh` 会区分「未登录/无权限」（私有 GHCR 包，需 `docker login ghcr.io` + `read:packages`）与「tag 不存在」，并清掉临时 override，避免后续手工 `up` 踩到指向不存在 tag 的文件
 - GitHub Actions 用 `appleboy/ssh-action` 登录生产机
 - 执行：`cd /opt/prismhub && git pull && docker compose pull && docker compose up -d`
 - 需要把 SSH 私钥存为 GitHub Secrets
@@ -94,7 +97,9 @@ push / tag
 | `scripts/poll-deploy.sh` | 模式 B 的轮询脚本 |
 | `deploy/backup-authdata.sh` | 每日备份 `prismhub_authdata` 并清理过期归档 |
 | `deploy/restore-authdata.sh` | 从归档恢复数据卷（校验归档、自保备份、修属主权限） |
-| `deploy/docker-compose.prod.yml` | 生产覆盖层：关闭 18080 调试口、禁止提权与日志轮转 |
+| `deploy/docker-compose.prod.yml` | 生产覆盖层：关闭 18080 调试口、web 绑回环、禁止提权与日志轮转 |
+| `deploy/nginx-tls.conf.example` | 宿主机 TLS 反代示例（80→443、HSTS、覆盖式 XFF、ACME 续期路径） |
+| `_accept/probe-xff-throttle.py` | 验证伪造 `X-Forwarded-For` 绕不过登录节流（第 6 次必须 429） |
 
 ## 10. 落地顺序
 
@@ -114,6 +119,8 @@ push / tag
 | 项 | 状态 |
 |---|---|
 | 统一入口仅暴露 18088（web）；authcenter 18080 不再映射宿主机 | 已落地（prod 覆盖层 + deploy/rollback 默认叠加） |
+| 对外 HTTPS：宿主机 TLS 反代示例（80→443、HSTS、ACME webroot、64m 上传） | 已落地 `deploy/nginx-tls.conf.example`；自签证书实测 https `/api/health` 200 + HSTS、http 301 |
+| 反代不放大伪造 XFF（登录节流不可绕过） | 已落地：容器 nginx 用 `$remote_addr` 覆盖 XFF，默认不启用 realip；`_accept/probe-xff-throttle.py` 第 6 次 429 |
 | /v1 协议路径（CLOUD-BRIDGE §7 已实现部分）经 nginx + authcenter 非破坏性映射到既有 /api 处理器 | 已落地（`v1_alias.go`，旧 /api 不变，未映射 /v1 返回 40401） |
 | 插件跨平台包：`bin/<name>`（Linux amd64）+ `bin/<name>.exe`（Windows amd64），manifest entrypoint=`bin/<name>` | 已发布 advanced-channel 1.2.1 / guard-audit 1.1.4 / enterprise-sso 1.0.3 |
 | 插件运行时宿主（安装验签/SKU 门控/独立进程/失败回滚） | 已实现 `plugin-host`（待网关主进程嵌入调用） |
