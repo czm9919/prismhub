@@ -1,0 +1,77 @@
+# =============================================================================
+# PrismHub 宿主机 TLS 反代（示例，复制到宿主 nginx 的 conf.d/ 后按注释改三处）
+# -----------------------------------------------------------------------------
+# 为什么要这一层：容器里的 web 只监听 127.0.0.1:18088（见 docker-compose.prod.yml），
+# 本身不做 TLS。管理员口令、登录令牌都走 POST/Header，明文过公网等于直接送人。
+#
+# 链路：浏览器 --https--> 本机 nginx(TLS) --http--> 127.0.0.1:18088 --> 容器 web
+#
+# 需要改的三处：
+#   1) prismhub.example.com  换成你的域名（两处 server_name + 证书路径）
+#   2) 证书路径换成 certbot / acme.sh 生成的实际路径
+#   3) ACME 验证目录（用 webroot 方式时）
+#
+# 证书获取（webroot 方式，nginx 已在跑的情况下不用停服）：
+#   sudo certbot certonly --webroot -w /var/www/acme -d prismhub.example.com
+# =============================================================================
+
+# HTTP：只做 301 跳 HTTPS（保留 ACME 验证路径，否则续期会失败）
+server {
+    listen 80;
+    listen [::]:80;
+    server_name prismhub.example.com;
+
+    # certbot --webroot 的验证目录：位置必须与续期命令里的 -w 一致
+    location /.well-known/acme-challenge/ {
+        root /var/www/acme;
+        default_type text/plain;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;                       # nginx < 1.25.1 用 `listen 443 ssl http2;`，其余同上
+    server_name prismhub.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/prismhub.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/prismhub.example.com/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_ciphers         HIGH:!aNULL:!MD5:!3DES;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache   shared:PrismHubTLS:10m;
+    ssl_session_timeout 1d;
+    ssl_stapling on;
+    ssl_stapling_verify on;
+
+    # HSTS：确认全站 HTTPS 稳定后再打开；一旦下发，浏览器会记住，回退 HTTP 会很麻烦
+    add_header Strict-Transport-Security "max-age=15552000" always;
+
+    # 插件包上传/下载最大 5.6MB，接口允许 base64 到 64MB（与容器内 nginx 的 64m 对齐）
+    client_max_body_size 64m;
+    # 大包上传在慢网下要给足时间，否则 30s 就断了
+    proxy_send_timeout 120s;
+    proxy_read_timeout 120s;
+
+    location / {
+        proxy_pass http://127.0.0.1:18088;
+        proxy_http_version 1.1;
+
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        # 关键：这里是「覆盖」而不是追加。用 $proxy_add_x_forwarded_for 会把客户端自带的
+        # X-Forwarded-For 拼在最前面，攻击者每次换个伪造值就能绕过按 IP 的登录节流。
+        proxy_set_header X-Forwarded-For   $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host  $host;
+        proxy_set_header Connection        "";
+
+        proxy_connect_timeout 5s;
+        # 关掉缓冲：接口响应小且要求即时，避免代理层攒包增加延迟
+        proxy_buffering off;
+    }
+}
