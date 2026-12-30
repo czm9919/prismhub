@@ -58,6 +58,26 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 > 生产覆盖层里删端口用 `!reset`、改端口用 `!override`——两者语义不同，写反了结果是
 > `ports` 被整体清空、站点 18088 直接不可达（需要 compose v2.24.4+，`scripts/deploy.sh` 已预检）。
 
+**第一步永远是体检，不是直接部署。** 拿到一台新服务器、填完 `deploy/.env` 之后先跑：
+
+```bash
+bash scripts/preflight.sh                # 9 类检查，只读，不改任何东西
+bash scripts/preflight.sh --allow-local   # 本机演练：宿主非 Linux、缺 .env 等降为 warn
+```
+
+它按顺序查：运行环境（是否 Linux、Docker/Compose 版本）、资源余量、编排可解析、端口占用
+（区分「被本项目容器占着」和「被别的服务占着」）、镜像源连通性、`deploy/.env` 口令强度、
+域名解析与 TLS 证书、运维依赖（cron/备份脚本）、数据卷现状。
+**退出码 0 = 可以部署；1 = 存在 FAIL，先修再动。** 注意它只是体检，不会替你 `compose up`。
+
+站点起来之后再跑只读验收（不写测试数据，可以直接对生产跑）：
+
+```bash
+python3 _accept/verify-production.py --base https://你的域名 --admin-user admin
+```
+
+`--allow-http` 只在链路还不通 TLS 时临时用；HTTP 入口会让口令明文过网，不能算完成上线。
+
 **上线前必须做的五件事**（做不到就不要对外）：
 
 1. **改掉默认管理员口令。** 通过环境变量 `PRISMHUB_ADMIN_PASSWORD` 设定，或登录后用 `-reset-admin` 离线重置。仓库默认口令只用于本地骨架。
@@ -89,7 +109,7 @@ python ../_smoke/smoke.py
 
 冒烟脚本只用标准库、只打真实 HTTP，断言失败即非零退出，覆盖 13 个分组（健康/公钥、注册登录、管理员边界、插件播种可见性、SKU 目录、插件门控、配置模板、用量、告警、撤销、`/v1` 别名、设备通道、重启持久化）。
 
-### 上线判定：容器化端到端验收（43 项）
+### 上线判定：容器化端到端验收（58 项）
 
 进程态冒烟只能证明代码逻辑，证明不了「镜像 + 编排 + 反代」这一层。上线前必须跑这条：
 

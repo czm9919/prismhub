@@ -45,6 +45,30 @@ if [ "${PRISMHUB_DEV:-0}" != "1" ] && [ -f "$DIR/docker-compose.prod.yml" ]; the
   PROD_ARGS=(-f docker-compose.prod.yml)
 fi
 
+# .env 是 docker compose 的配置来源，但**不是** shell 的环境来源：
+# compose 会自动读 deploy/.env，而本脚本里的 ${PRISMHUB_ADMIN_PASSWORD} 之类判断
+# 读的是当前 shell 环境。不显式加载的话会出现一个很坑的场景：
+#   运维按提示把口令写进 deploy/.env → 跑 deploy.sh → 脚本说「未设置 PRISMHUB_ADMIN_PASSWORD」→ 中止。
+# 所以这里在 docker compose 之前先把 .env 读进环境（已存在的环境变量优先，与 compose 的优先级一致）。
+if [ -f "$DIR/.env" ]; then
+  while IFS= read -r line || [ -n "$line" ]; do
+    # 跳过空行与注释
+    case "$line" in '' | '#'*) continue ;; esac
+    case "$line" in *=*) ;; *) continue ;; esac
+    key="$(printf '%s' "${line%%=*}" | tr -d '[:space:]')"
+    # 只接受合法变量名，避免把奇怪内容当变量名
+    case "$key" in '' | [0-9]* | *[!A-Za-z0-9_]*) continue ;; esac
+    val="${line#*=}"
+    # 去掉成对引号
+    case "$val" in \"*\") val="${val#\"}"; val="${val%\"}" ;; \'*\') val="${val#\'}"; val="${val%\'}" ;; esac
+    # 环境里已有非空值时不覆盖（显式 export 优先）
+    if [ -z "$(printenv "$key" 2>/dev/null || true)" ]; then
+      export "$key=$val"
+    fi
+  done < "$DIR/.env"
+  echo "已加载 $DIR/.env 中的部署变量"
+fi
+
 echo "[1/4] 记录当前版本：${PREV_TAG:-未记录}"
 
 # docker-compose.prod.yml 用 ports 的 !reset 扩展语法移除 18080 调试口，需要 Compose v2.24.4+。
